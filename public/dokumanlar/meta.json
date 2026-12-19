@@ -1,0 +1,16 @@
+{
+  "activeYear": 2027,
+  "year": 2027,
+  "docsYear": 2027,
+  "availableYears": [
+    2026,
+    2027
+  ],
+  "yearRates": {
+    "2026": 25.49,
+    "2027": 27.83
+  },
+  "lastRate": 27.83,
+  "updatedAt": "2026-12-20T01:23:54.002256",
+  "hasBackup": true
+}

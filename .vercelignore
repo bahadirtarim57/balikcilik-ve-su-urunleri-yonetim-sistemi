@@ -1,0 +1,9 @@
+﻿node_modules
+dist
+.git
+Eski_Arsivler
+Eski_Dosyalar_Arsivi
+venv_temp
+Yedekler
+*.zip
+*.pptx

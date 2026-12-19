@@ -1,0 +1,20 @@
+# Dependencies & Build
+node_modules/
+dist/
+dev-dist/
+venv_temp/
+
+# Backups & Archives
+Yedekler/
+Eski_Arsivler/
+Eski_Dosyalar_Arsivi/
+*.zip
+/*.pptx
+
+# Environment & Local
+.env
+.env.local
+.vercel
+*.log
+.DS_Store
+Thumbs.db
