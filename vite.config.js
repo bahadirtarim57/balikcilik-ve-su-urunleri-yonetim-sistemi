@@ -160,7 +160,7 @@ const apiPlugin = () => ({
       } else if (req.url === '/api/publish' && req.method === 'POST') {
         res.setHeader('Content-Type', 'application/json');
 
-        exec('git add . && git commit --allow-empty -m "Arayuz uzerinden otomatik guncelleme" && git push origin main', { maxBuffer: 1024 * 1024 * 10 }, (error, stdout, stderr) => {
+        exec('git add . && git commit --allow-empty -m "Arayuz uzerinden otomatik guncelleme" && git push origin main && npx vercel --prod --yes', { maxBuffer: 1024 * 1024 * 20 }, (error, stdout, stderr) => {
           if (error) {
             console.error('Publish error:', error);
             res.statusCode = 500;
