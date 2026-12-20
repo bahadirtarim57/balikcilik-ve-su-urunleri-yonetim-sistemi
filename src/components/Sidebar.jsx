@@ -180,8 +180,7 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
     if (sectionId === 'section-tesis' || ['/tesis-yonetimi', '/sunum-modu', '/harita-radar'].includes(menuId)) return !!perms.yetistiricilik;
 
     if (sectionId === 'section-mevzuat') {
-      if (menuId === '/yeniden-degerlendirme') return !!perms.avcilik || !!perms.ayarlar;
-      return !!perms.avcilik;
+      return !!perms.mevzuat;
     }
 
     if (sectionId === 'section-ipc') {

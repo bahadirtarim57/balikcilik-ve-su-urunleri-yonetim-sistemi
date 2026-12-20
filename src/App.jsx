@@ -353,8 +353,8 @@ function App() {
     if (path.startsWith('/stok-tespiti')) return !!perms.kaynak;
     if (path.startsWith('/tesis-yonetimi') || path.startsWith('/sunum-modu') || path.startsWith('/harita-radar')) return !!perms.yetistiricilik;
     if (path === '/raporlar' || path === '/arsiv') return !!perms.istatistik || !!perms.avcilik;
-    if (path === '/yeniden-degerlendirme') return !!perms.avcilik || !!perms.ayarlar;
-    if (path.startsWith('/mevzuat/') || path === '/ipc-kitapcik' || path.startsWith('/ihlaller-ozet') || path === '/cezalar' || path === '/hesaplama' || path === '/kanun-maddeleri' || path.startsWith('/formlar/') || path === '/form') return !!perms.avcilik;
+    if (path.startsWith('/mevzuat/') || path === '/yeniden-degerlendirme' || path === '/ipc-kitapcik') return !!perms.mevzuat;
+    if (path.startsWith('/ihlaller-ozet') || path === '/cezalar' || path === '/hesaplama' || path === '/kanun-maddeleri' || path.startsWith('/formlar/') || path === '/form') return !!perms.avcilik;
     if (path === '/ayarlar' || path === '/veri-yonetimi' || path === '/yetki-matrisi') return !!perms.ayarlar;
 
     return false;
