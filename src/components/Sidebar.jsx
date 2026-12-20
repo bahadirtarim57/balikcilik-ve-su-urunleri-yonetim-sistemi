@@ -171,10 +171,10 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
     const perms = modulePermissions[pName] || {};
     if (perms.tumu) return true;
 
-    if (menuId === '/') return true;
+    if (menuId === '/') return false;
     if (menuId === '/brifing') return !!perms.brifing;
 
-    if (sectionId === 'section-genel' && !menuId) return true;
+    if (sectionId === 'section-genel' && !menuId) return !!perms.brifing;
     if (sectionId === 'section-ruhsat' || (menuId && menuId.startsWith('/ruhsat'))) return !!perms.ruhsat;
     if (sectionId === 'section-stok' || menuId === '/stok-tespiti') return !!perms.kaynak;
     if (sectionId === 'section-tesis' || ['/tesis-yonetimi', '/sunum-modu', '/harita-radar'].includes(menuId)) return !!perms.yetistiricilik;

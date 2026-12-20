@@ -339,14 +339,33 @@ function App() {
     'Personel': ['/', '/cezalar', '/kanun-maddeleri', '/hesaplama', '/arsiv']
   };
 
-  const hasAccess = (path) => {
-    if (currentRole === 'Genel Koordinatör') return true;
-    if (path === '/') return true;
-
+  const getCurrentAreaPerms = () => {
     const areaPerms = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
     const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
-    const perms = areaPerms[pName] || {};
+    return areaPerms[pName] || {};
+  };
+
+  const getFirstAllowedPath = () => {
+    if (currentRole === 'Genel Koordinatör') return '/';
+    const perms = getCurrentAreaPerms();
+    if (perms.tumu) return '/';
+    if (perms.ruhsat) return '/ruhsat';
+    if (perms.kaynak) return '/stok-tespiti';
+    if (perms.yetistiricilik) return '/tesis-yonetimi';
+    if (perms.avcilik) return '/ihlaller-ozet';
+    if (perms.istatistik) return '/raporlar';
+    if (perms.mevzuat) return '/mevzuat/kanun';
+    if (perms.brifing) return '/brifing';
+    if (perms.ayarlar) return '/yetki-matrisi';
+    return null;
+  };
+
+  const hasAccess = (path) => {
+    if (currentRole === 'Genel Koordinatör') return true;
+
+    const perms = getCurrentAreaPerms();
     if (perms.tumu) return true;
+    if (path === '/') return false;
 
     if (path === '/brifing') return !!perms.brifing;
     if (path.startsWith('/ruhsat')) return !!perms.ruhsat;
@@ -362,16 +381,17 @@ function App() {
 
   const ProtectedRoute = ({ path, children }) => {
     if (!hasAccess(path)) {
-      if (path !== '/' && hasAccess('/')) {
-        return <Navigate to="/" replace />;
+      const firstPath = getFirstAllowedPath();
+      if (firstPath && firstPath !== path) {
+        return <Navigate to={firstPath} replace />;
       }
       return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '40px', textAlign: 'center' }}>
           <div style={{ background: '#fee2e2', padding: '20px', borderRadius: '50%', marginBottom: '20px' }}>
             <Shield style={{ color: '#ef4444' }} size={48} />
           </div>
-          <h2 style={{ color: '#111827', fontSize: '24px', marginBottom: '8px' }}>Yetkisiz Erişim</h2>
-          <p style={{ color: '#6b7280', fontSize: '15px', maxWidth: '400px' }}>Bu sayfayı görüntülemek için yeterli yetkiniz bulunmamaktadır. Lütfen sistem yöneticinizle iletişime geçin.</p>
+          <h2 style={{ color: '#111827', fontSize: '22px', marginBottom: '8px' }}>Tanımlı Çalışma Alanı Yok</h2>
+          <p style={{ color: '#6b7280', fontSize: '15px', maxWidth: '420px' }}>Henüz size tanımlanmış bir çalışma alanı bulunmamaktadır. Lütfen birim yöneticinizle iletişime geçin.</p>
         </div>
       );
     }
@@ -622,7 +642,7 @@ function App() {
                 <Route path="/mevzuat/kanun" element={<ProtectedRoute path="/mevzuat/kanun"><MevzuatYukle category="kanun" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/mevzuat/yonetmelik" element={<ProtectedRoute path="/mevzuat/yonetmelik"><MevzuatYukle category="yonetmelik" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/mevzuat/teblig" element={<ProtectedRoute path="/mevzuat/teblig"><MevzuatYukle category="teblig" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
-                <Route path="/brifing" element={<Briefing />} />
+                <Route path="/brifing" element={<ProtectedRoute path="/brifing"><Briefing /></ProtectedRoute>} />
                 <Route path="/personel" element={<ProtectedRoute path="/personel"><PersonnelList selectedProvince={selectedCity} selectedUnit={selectedUnit} selectedUnitType={selectedUnitType} selectedDistrict={selectedDistrict} currentRole={currentRole} /></ProtectedRoute>} />
                 <Route path="/ayarlar" element={<ProtectedRoute path="/ayarlar"><InstitutionSettings /></ProtectedRoute>} />
                 <Route path="/veri-yonetimi" element={<ProtectedRoute path="/veri-yonetimi"><DataManagement /></ProtectedRoute>} />
