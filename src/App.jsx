@@ -312,7 +312,7 @@ function App() {
     toast.success('Kayıt silindi.', { icon: '🗑️' });
   };
 
-  const currentDistricts = DISTRICTS[selectedCity] || [];
+  const currentDistricts = [...new Set(DISTRICTS[selectedCity] || [])];
   const dynamicBranches = getBranches();
   const disabledBranches = JSON.parse(localStorage.getItem('disabledBranches') || '[]');
 
@@ -506,7 +506,7 @@ function App() {
                       onChange={(e) => setSelectedDistrict(e.target.value)}
                       disabled={isUnitLocked}
                     >
-                      <option value="">İlçe Seçiniz</option>
+                      <option value="">{selectedCity ? 'İlçe Seçiniz' : 'Önce İl Seçiniz'}</option>
                       {currentDistricts.map(ilce => {
                         const isDisabled = disabledBranches.includes(`${ilce} İlçe`) && currentRole !== 'Genel Koordinatör';
                         return (
