@@ -561,3 +561,32 @@ px vercel --prod) sağlandı.
 3. **Doğrulama ve Yedekleme:**
    - 
 pm run build sıfır hata ile doğrulandı.
+
+### Güncelleme: 20.12.2026 - Otomatik YDO Motoru, Çalışma Yılı Arşivi, 157 Kayıt Temizliği, Standartlaştırma ve GitHub-Vercel Otomatik Yayın
+
+1. **Çalışma Yılı ve Yıllık Arşiv Sistemi (src/App.jsx, src/components/Archive.jsx, src/components/Reports.jsx, src/components/IpcKitapcikSunum.jsx):**
+   - Üst bara dinamik **Çalışma Yılı** seçicisi eklendi (arşivde kayıt bulunan tüm geçmiş yıllar + aktif yıl + 1 sonraki yıl).
+   - Seçili yıla göre İPC Cetveli, Hesaplama, Kanun Rehberi, İPC El Kitabı / Kitapçığı / Sunumu, Ceza Arşivi ve İstatistik & İcmal ekranları o yılın kendi verileriyle çalışacak şekilde bağlandı.
+   - Geçmiş yıllar kapalı arşiv olarak korunuyor (silme/düzenleme korumalı).
+
+2. **Yıl Bazlı Mevzuat Arşivi (src/utils/mevzuatManager.js, src/components/MevzuatYukle.jsx, src/components/LawArticles.jsx, src/lib/storage.js):**
+   - Kanun, Yönetmelik ve Tebliğ metinleri seçili yıla göre mevzuat_by_year anahtarıyla Supabase'e senkronize ediliyor.
+   - Yeni yılda değişiklik yüklenmediyse önceki yılın mevzuatını miras alır; yeni mevzuat yüklendiğinde geçmiş yılın mevzuatı arşivde bozulmadan saklanır.
+
+3. **5326 s. Kanun m. 17/7 Uyumlu YDO & 30 Slayt Sunum Motoru (scripts/revaluate_all.py, src/components/RevaluationRate.jsx):**
+   - Hesaplamalar kesin Decimal aritmetiği ve 1 TL küsurunu atma (ROUND_DOWN) kuralına geçirildi.
+   - PDF güncellemelerinde ill=False + PDF_REDACT_LINE_ART_NONE + Windows Unicode Arial fontu ile arka plan/tablo bozulmaları sıfırlandı; aralıklı kapak yılları (2 0 2 6) ve PDF metadata.title alanları otomatik güncelleniyor.
+   - PowerPoint sunumundaki tüm 30 slaytta aralıklı (X – Y TL), slash'lı (/), dikey çizgili (|), noktalı (•) ve parantezli tüm tutarlar (5.000–10.000 gün adli para gün sayısı hariç) ve 30 gömülü A6 kitapçık sayfası otomatik yenileniyor.
+   - Yeni yıl her zaman önceki yılın arşivini baz alır; aynı yıl içi ek artışta mevcut yılın üzerine uygular. Her işlem öncesi otomatik yedek ve tek tıkla geri alma mevcut.
+
+4. **İPC Veritabanı Temizliği ve / Standardı (src/data/excel_cezalar.json, public/dokumanlar/arsiv/2026 & 2027):**
+   - 74 eski 2019 baz tutarlı mükerrer/çöp satır temizlendi; kalan **157/157 kayıt** hem 2026 hem 2027 resmi tablosuyla kuruşuna kadar eşitlendi.
+   - Tüm madde/bent referansları / formatına standartlaştırıldı (23/a, 23/b, 24/a, 22/2, 25/3, Ek 4..7); eksik 4 adet Madde 36/e bendi tamamlandı.
+   - Kanun Rehberi'nde akıllı madde eşleştirme ve Ceza Maddesi: Madde 36/x gösterimi eklendi.
+
+5. **Dinamik Kitapçık/Sunum Üreticisi & Sadeleştirme (scripts/generate_booklets.py, src/components/IpcKitapcikSunum.jsx):**
+   - Dosya adları yıldan bağımsız sadeleştirildi (IPC_El_Kitabi.pdf, IPC_Kitapcigi.pdf, IPC_El_Kitabi_Sunumu.pptx/.pdf) ve ekran başlıkları sade hale getirildi.
+   - İPC Cetveli'nde yeni madde eklendiğinde/değiştirildiğinde tek tıkla sıfırdan PDF/PPTX üreten generate_booklets.py motoru ve /api/save-cezalar, /api/regenerate-booklets uç noktaları eklendi.
+
+6. **GitHub → Vercel Otomatik Canlı Yayın (ite.config.js):**
+   - ercel git connect --scope bahadir1 ile GitHub reposu doğrudan Vercel projesine bağlandı (https://balikcilik-ve-su-urunleri-yonetim-s.vercel.app); **SİTEYİ YAYINLA** butonu hatasız çalışır hale getirildi.
