@@ -80,7 +80,13 @@ const Calculator = ({ data }) => {
     const hasBoatRules = selectedFine.para_cezasi_tl.toLowerCase().includes('boy');
     const hasGirgirRules = selectedFine.para_cezasi_tl.toLowerCase().includes('gırgır');
 
-    if (hasBoatRules || hasGirgirRules || selectedFine.kanun_maddesi?.includes('23-b')) {
+    if (
+      hasBoatRules ||
+      hasGirgirRules ||
+      selectedFine.kanun_maddesi?.includes('23/b') ||
+      selectedFine.kanun_maddesi?.includes('23/a') ||
+      selectedFine.kanun_maddesi?.includes('23-b')
+    ) {
       if (isGirgir) multiplier = 3;
       else if (boatSize === '12-22') multiplier = 2; // 12-22m
       else if (boatSize === 'large') multiplier = 3; // >22m
@@ -193,8 +199,20 @@ const Calculator = ({ data }) => {
             <div className="glass-panel" style={{ borderRadius: '16px', padding: '24px', background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)', color: 'white' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                 <div>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, marginBottom: '12px' }}>
-                    <Info size={14} /> Kanun: {selectedFine.kanun_maddesi} | Bendi: {selectedFine.madde_36_bendi}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 600 }}>
+                      <Info size={14} /> Kanun: Madde {selectedFine.kanun_maddesi || '-'} | Ceza: {selectedFine.madde_36_bendi && selectedFine.madde_36_bendi !== '-' ? (String(selectedFine.madde_36_bendi).toLowerCase().includes('36') ? selectedFine.madde_36_bendi : `Madde 36/${selectedFine.madde_36_bendi}`) : '-'}
+                    </div>
+                    {selectedFine.yonetmelik && selectedFine.yonetmelik !== '-' && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(255,255,255,0.14)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 500 }}>
+                        Yönetmelik: {selectedFine.yonetmelik}
+                      </div>
+                    )}
+                    {selectedFine.teblig && selectedFine.teblig !== '-' && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(255,255,255,0.14)', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 500 }}>
+                        Tebliğ: {selectedFine.teblig}
+                      </div>
+                    )}
                   </div>
                   <h3 style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.4, margin: 0, opacity: 0.9 }}>
                     {selectedFine.ihlal_nedeni}
