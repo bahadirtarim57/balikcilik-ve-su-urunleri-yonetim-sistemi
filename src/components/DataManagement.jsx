@@ -68,7 +68,7 @@ export default function DataManagement() {
     try {
       const wb = XLSX.utils.book_new();
       
-      const cezalarRaw = localStorage.getItem('cezalarData_active_v2') || localStorage.getItem('cezalarData2027_v1');
+      const cezalarRaw = localStorage.getItem('cezalarData_active_v3') || localStorage.getItem('cezalarData2027_v1');
       if (cezalarRaw) {
         const cezalar = JSON.parse(cezalarRaw);
         const wsCezalar = XLSX.utils.json_to_sheet(cezalar);
