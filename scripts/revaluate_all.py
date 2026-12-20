@@ -24,6 +24,10 @@ PDF_A6_FILE = os.path.join(DOCS_DIR, "IPC_El_Kitabi.pdf")
 PDF_A5_FILE = os.path.join(DOCS_DIR, "IPC_Kitapcigi.pdf")
 
 TL_PATTERN = re.compile(r"\b(\d{1,3}(?:\.\d{3})+|\d{3,})(\s*)(TL|₺)")
+DOTTED_AMOUNT_PATTERN = re.compile(
+    r"\b(\d{1,3}(?:\.\d{3})+)\b(?!\s*(?:[–—-]\s*\d{1,3}(?:\.\d{3})+\s*)?(?:gün|adet|ton|kg|gr|ml|lt|saat|yıl|ay|hafta|metre|cm|mm|kulaç|mil|km)\b)",
+    re.IGNORECASE,
+)
 
 
 def format_tr_number(value: int) -> str:
@@ -123,11 +127,29 @@ def rollback_backup():
 def scale_text_amounts_and_year(text: str, multiplier: Decimal, old_year: int, new_year: int):
     changed_amounts = 0
 
-    def repl_tl(m):
+    def repl_dotted(m):
         nonlocal changed_amounts
         raw_num = m.group(1)
-        space = m.group(2)
-        unit = m.group(3)
+        try:
+            old_val = parse_tr_number(raw_num)
+            if old_val < 500 or old_val == 1380:
+                return m.group(0)
+            new_val = calc_revaluated(old_val, multiplier)
+            changed_amounts += 1
+            return format_tr_number(new_val)
+        except Exception:
+            return m.group(0)
+
+    # 1. Tüm binlik noktalı TL tutarlarını (aralıklı, slash'lı, parantezli, tekli) dönüştür
+    # (5.000–10.000 gün gibi gün/adet/ton birimli sayılara dokunmaz)
+    updated = DOTTED_AMOUNT_PATTERN.sub(repl_dotted, text)
+
+    # 2. Noktasız 3-4 haneli "500 TL" gibi tutarları da yakala
+    def repl_plain_tl(m):
+        nonlocal changed_amounts
+        raw_num, space, unit = m.group(1), m.group(2), m.group(3)
+        if "." in raw_num:
+            return m.group(0)
         try:
             old_val = parse_tr_number(raw_num)
             new_val = calc_revaluated(old_val, multiplier)
@@ -136,7 +158,7 @@ def scale_text_amounts_and_year(text: str, multiplier: Decimal, old_year: int, n
         except Exception:
             return m.group(0)
 
-    updated = TL_PATTERN.sub(repl_tl, text)
+    updated = TL_PATTERN.sub(repl_plain_tl, updated)
 
     if old_year and new_year and old_year != new_year:
         updated = re.sub(rf"\b{old_year}\b", str(new_year), updated)
