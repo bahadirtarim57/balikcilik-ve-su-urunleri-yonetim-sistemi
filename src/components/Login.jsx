@@ -130,6 +130,19 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
         setLoginError('Bu sisteme giriş yetkiniz bulunmamaktadır. Sadece yetkili şube personelleri giriş yapabilir.');
         return;
       }
+
+      // Matriste en az 1 yetki kutucuğu işaretli olmalı
+      let areaPerms = {};
+      try {
+        areaPerms = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
+      } catch (e) {}
+      const matchedPermKey = Object.keys(areaPerms).find((k) => normName(k) === normName(pName));
+      const userPerms = matchedPermKey ? areaPerms[matchedPermKey] : null;
+      const hasAnyArea = userPerms && Object.values(userPerms).some(Boolean);
+      if (!hasAnyArea) {
+        setLoginError('Sisteme giriş yetkiniz tanımlanmamıştır. Lütfen birim yöneticinizle iletişime geçin.');
+        return;
+      }
     }
 
     const personProvince = edits.province || p.province || EXCEL_PROVINCE;
