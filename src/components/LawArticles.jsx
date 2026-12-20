@@ -3,20 +3,20 @@ import { useLocation } from 'react-router-dom';
 import { BookOpen, Search, AlertCircle, FileText, ChevronRight, Scale, Plus, Edit2, Trash2, X, Save } from 'lucide-react';
 import { getMevzuatArticles, saveMevzuatArticles } from '../utils/mevzuatManager';
 
-const LawArticles = ({ data }) => {
+const LawArticles = ({ data, selectedWorkYear }) => {
   const location = useLocation();
   const [activeTab, setActiveTab] = useState(location.state?.activeTab || 'kanun');
 
-  // State for all data (öncelik güncellenmiş mevzuat verisinde, yoksa varsayılan JSON)
-  const [lawData, setLawData] = useState(() => getMevzuatArticles('kanun'));
-  const [regulationData, setRegulationData] = useState(() => getMevzuatArticles('yonetmelik'));
-  const [tebligTicariData, setTebligTicariData] = useState(() => getMevzuatArticles('teblig_ticari'));
-  const [tebligAmatorData, setTebligAmatorData] = useState(() => getMevzuatArticles('teblig_amator'));
+  // State for all data (seçili yıla göre mevzuat arşivi)
+  const [lawData, setLawData] = useState(() => getMevzuatArticles('kanun', selectedWorkYear));
+  const [regulationData, setRegulationData] = useState(() => getMevzuatArticles('yonetmelik', selectedWorkYear));
+  const [tebligTicariData, setTebligTicariData] = useState(() => getMevzuatArticles('teblig_ticari', selectedWorkYear));
+  const [tebligAmatorData, setTebligAmatorData] = useState(() => getMevzuatArticles('teblig_amator', selectedWorkYear));
 
-  const [selectedKanun, setSelectedKanun] = useState(() => getMevzuatArticles('kanun')[0] || null);
-  const [selectedYonetmelik, setSelectedYonetmelik] = useState(() => getMevzuatArticles('yonetmelik')[0] || null);
-  const [selectedTebligTicari, setSelectedTebligTicari] = useState(() => getMevzuatArticles('teblig_ticari')[0] || null);
-  const [selectedTebligAmator, setSelectedTebligAmator] = useState(() => getMevzuatArticles('teblig_amator')[0] || null);
+  const [selectedKanun, setSelectedKanun] = useState(() => getMevzuatArticles('kanun', selectedWorkYear)[0] || null);
+  const [selectedYonetmelik, setSelectedYonetmelik] = useState(() => getMevzuatArticles('yonetmelik', selectedWorkYear)[0] || null);
+  const [selectedTebligTicari, setSelectedTebligTicari] = useState(() => getMevzuatArticles('teblig_ticari', selectedWorkYear)[0] || null);
+  const [selectedTebligAmator, setSelectedTebligAmator] = useState(() => getMevzuatArticles('teblig_amator', selectedWorkYear)[0] || null);
 
   useEffect(() => {
     if (location.state?.activeTab) {
@@ -24,13 +24,13 @@ const LawArticles = ({ data }) => {
     }
   }, [location.state]);
 
-  // Mevzuat sayfasından güncelleme geldiğinde veya Supabase senkronize olduğunda yenile
+  // Seçili yıl değiştiğinde, mevzuat güncellendiğinde veya Supabase senkronize olduğunda yenile
   useEffect(() => {
     const syncMevzuat = () => {
-      const k = getMevzuatArticles('kanun');
-      const y = getMevzuatArticles('yonetmelik');
-      const tt = getMevzuatArticles('teblig_ticari');
-      const ta = getMevzuatArticles('teblig_amator');
+      const k = getMevzuatArticles('kanun', selectedWorkYear);
+      const y = getMevzuatArticles('yonetmelik', selectedWorkYear);
+      const tt = getMevzuatArticles('teblig_ticari', selectedWorkYear);
+      const ta = getMevzuatArticles('teblig_amator', selectedWorkYear);
 
       setLawData(k);
       setRegulationData(y);
@@ -43,13 +43,14 @@ const LawArticles = ({ data }) => {
       setSelectedTebligAmator(prev => ta.find(i => i.madde === prev?.madde) || ta[0] || null);
     };
 
+    syncMevzuat();
     window.addEventListener('mevzuatUpdated', syncMevzuat);
     window.addEventListener('settingsSynced', syncMevzuat);
     return () => {
       window.removeEventListener('mevzuatUpdated', syncMevzuat);
       window.removeEventListener('settingsSynced', syncMevzuat);
     };
-  }, []);
+  }, [selectedWorkYear]);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -75,7 +76,7 @@ const LawArticles = ({ data }) => {
   // Save to localStorage + Supabase + (yerelde açıksa) JSON
   const saveToServer = async (tabKey, dataToSave) => {
     try {
-      await saveMevzuatArticles(tabKey, dataToSave, 'Manuel Düzenleme');
+      await saveMevzuatArticles(tabKey, dataToSave, 'Manuel Düzenleme', selectedWorkYear);
       return true;
     } catch (error) {
       console.error("Failed to save:", error);

@@ -650,11 +650,11 @@ function App() {
                 <Route path="/formlar/denetim-formu" element={<ProtectedRoute path="/formlar/denetim-formu"><DenetimFormu selectedCity={selectedCity} selectedUnit={selectedUnit} /></ProtectedRoute>} />
                 <Route path="/arsiv" element={<ProtectedRoute path="/arsiv"><Archive selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
                 <Route path="/raporlar" element={<ProtectedRoute path="/raporlar"><Reports selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
-                <Route path="/kanun-maddeleri" element={<ProtectedRoute path="/kanun-maddeleri"><LawArticles data={cezalarData} /></ProtectedRoute>} />
+                <Route path="/kanun-maddeleri" element={<ProtectedRoute path="/kanun-maddeleri"><LawArticles data={cezalarData} selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/ipc-kitapcik" element={<ProtectedRoute path="/ipc-kitapcik"><IpcKitapcikSunum selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
-                <Route path="/mevzuat/kanun" element={<ProtectedRoute path="/mevzuat/kanun"><MevzuatYukle category="kanun" /></ProtectedRoute>} />
-                <Route path="/mevzuat/yonetmelik" element={<ProtectedRoute path="/mevzuat/yonetmelik"><MevzuatYukle category="yonetmelik" /></ProtectedRoute>} />
-                <Route path="/mevzuat/teblig" element={<ProtectedRoute path="/mevzuat/teblig"><MevzuatYukle category="teblig" /></ProtectedRoute>} />
+                <Route path="/mevzuat/kanun" element={<ProtectedRoute path="/mevzuat/kanun"><MevzuatYukle category="kanun" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
+                <Route path="/mevzuat/yonetmelik" element={<ProtectedRoute path="/mevzuat/yonetmelik"><MevzuatYukle category="yonetmelik" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
+                <Route path="/mevzuat/teblig" element={<ProtectedRoute path="/mevzuat/teblig"><MevzuatYukle category="teblig" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/brifing" element={<Briefing />} />
                 <Route path="/personel" element={<ProtectedRoute path="/personel"><PersonnelList selectedProvince={selectedCity} selectedUnit={selectedUnit} selectedUnitType={selectedUnitType} selectedDistrict={selectedDistrict} currentRole={currentRole} /></ProtectedRoute>} />
                 <Route path="/ayarlar" element={<ProtectedRoute path="/ayarlar"><InstitutionSettings /></ProtectedRoute>} />

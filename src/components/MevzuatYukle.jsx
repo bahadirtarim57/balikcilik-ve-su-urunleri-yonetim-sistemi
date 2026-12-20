@@ -14,7 +14,7 @@ import {
   extractTextFromPdf,
 } from '../utils/mevzuatManager';
 
-const MevzuatYukle = ({ category = 'kanun' }) => {
+const MevzuatYukle = ({ category = 'kanun', selectedWorkYear }) => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
@@ -27,21 +27,21 @@ const MevzuatYukle = ({ category = 'kanun' }) => {
   const [isReadingPdf, setIsReadingPdf] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [previewSelectedIdx, setPreviewSelectedIdx] = useState(0);
-  const [savedArticles, setSavedArticles] = useState(() => getMevzuatArticles(activeKey));
-  const [meta, setMeta] = useState(() => getMevzuatMeta()[activeKey] || null);
+  const [savedArticles, setSavedArticles] = useState(() => getMevzuatArticles(activeKey, selectedWorkYear));
+  const [meta, setMeta] = useState(() => getMevzuatMeta(selectedWorkYear, activeKey));
 
   useEffect(() => {
     setRawText('');
     setSourceLabel('Kopyala-Yapıştır');
     setPreviewSelectedIdx(0);
-    setSavedArticles(getMevzuatArticles(activeKey));
-    setMeta(getMevzuatMeta()[activeKey] || null);
-  }, [activeKey]);
+    setSavedArticles(getMevzuatArticles(activeKey, selectedWorkYear));
+    setMeta(getMevzuatMeta(selectedWorkYear, activeKey));
+  }, [activeKey, selectedWorkYear]);
 
   useEffect(() => {
     const refresh = () => {
-      setSavedArticles(getMevzuatArticles(activeKey));
-      setMeta(getMevzuatMeta()[activeKey] || null);
+      setSavedArticles(getMevzuatArticles(activeKey, selectedWorkYear));
+      setMeta(getMevzuatMeta(selectedWorkYear, activeKey));
     };
     window.addEventListener('mevzuatUpdated', refresh);
     window.addEventListener('settingsSynced', refresh);
@@ -49,7 +49,7 @@ const MevzuatYukle = ({ category = 'kanun' }) => {
       window.removeEventListener('mevzuatUpdated', refresh);
       window.removeEventListener('settingsSynced', refresh);
     };
-  }, [activeKey]);
+  }, [activeKey, selectedWorkYear]);
 
   const parsedArticles = useMemo(() => parseMevzuatText(rawText), [rawText]);
 
@@ -103,16 +103,16 @@ const MevzuatYukle = ({ category = 'kanun' }) => {
     }
 
     const confirmed = window.confirm(
-      `"${config.shortLabel}" için ${parsedArticles.length} madde algılandı.\n\nBu maddeler kaydedilip Mevzuat Rehberi'ne gönderilsin mi?`
+      `${selectedWorkYear ? selectedWorkYear + ' yılı ' : ''}"${config.shortLabel}" için ${parsedArticles.length} madde algılandı.\n\nBu maddeler kaydedilip Mevzuat Rehberi'ne gönderilsin mi?`
     );
     if (!confirmed) return;
 
     setIsSaving(true);
     try {
-      await saveMevzuatArticles(activeKey, parsedArticles, sourceLabel);
+      await saveMevzuatArticles(activeKey, parsedArticles, sourceLabel, selectedWorkYear);
       setSavedArticles(parsedArticles);
-      setMeta(getMevzuatMeta()[activeKey] || null);
-      toast.success(`${parsedArticles.length} madde kaydedildi ve Mevzuat Rehberi'ne gönderildi!`);
+      setMeta(getMevzuatMeta(selectedWorkYear, activeKey));
+      toast.success(`${selectedWorkYear ? selectedWorkYear + ' yılı için ' : ''}${parsedArticles.length} madde kaydedildi ve Mevzuat Rehberi'ne gönderildi!`);
     } catch (err) {
       console.error(err);
       toast.error('Kaydetme sırasında hata oluştu: ' + err.message);
@@ -189,7 +189,7 @@ const MevzuatYukle = ({ category = 'kanun' }) => {
           >
             <span>Tebliğ 6/1 — Ticari Amaçlı Su Ürünleri Avcılığı</span>
             <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', background: tebligSubTab === 'teblig_ticari' ? '#2563eb' : '#e2e8f0', color: tebligSubTab === 'teblig_ticari' ? 'white' : '#475569' }}>
-              {getMevzuatArticles('teblig_ticari').length} Madde
+              {getMevzuatArticles('teblig_ticari', selectedWorkYear).length} Madde
             </span>
           </button>
 
@@ -206,7 +206,7 @@ const MevzuatYukle = ({ category = 'kanun' }) => {
           >
             <span>Tebliğ 6/2 — Amatör Amaçlı Su Ürünleri Avcılığı</span>
             <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', background: tebligSubTab === 'teblig_amator' ? '#2563eb' : '#e2e8f0', color: tebligSubTab === 'teblig_amator' ? 'white' : '#475569' }}>
-              {getMevzuatArticles('teblig_amator').length} Madde
+              {getMevzuatArticles('teblig_amator', selectedWorkYear).length} Madde
             </span>
           </button>
         </div>

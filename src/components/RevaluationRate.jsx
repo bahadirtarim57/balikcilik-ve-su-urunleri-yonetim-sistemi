@@ -217,25 +217,33 @@ export default function RevaluationRate({ selectedWorkYear }) {
           </button>
         </div>
 
-        {meta.hasBackup && (
-          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontSize: '12.5px', color: '#64748b' }}>
-              {meta.updatedAt && `Son güncelleme: ${new Date(meta.updatedAt).toLocaleString('tr-TR')} (%${meta.lastRate})`}
-            </span>
-            <button
-              onClick={handleRollback}
-              disabled={isProcessing}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '8px 14px', borderRadius: '8px', border: '1px solid #fca5a5',
-                background: '#fef2f2', color: '#dc2626', fontWeight: '600',
-                fontSize: '13px', cursor: isProcessing ? 'wait' : 'pointer'
-              }}
-            >
-              <RotateCcw size={15} /> Önceki Hale Geri Al
-            </button>
-          </div>
-        )}
+        {(() => {
+          const curY = Number(selectedWorkYear || targetYear || meta.activeYear || meta.year || 2026);
+          const appliedRate = meta.yearRates?.[String(curY)];
+          const canRollback = Boolean(meta.hasBackup && curY === (meta.activeYear || meta.year));
+          if (appliedRate === undefined && !canRollback) return null;
+          return (
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <span style={{ fontSize: '12.5px', color: '#64748b' }}>
+                {appliedRate !== undefined && `${curY} yılı uygulanan oran: %${appliedRate}`}
+              </span>
+              {canRollback && (
+                <button
+                  onClick={handleRollback}
+                  disabled={isProcessing}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                    padding: '8px 14px', borderRadius: '8px', border: '1px solid #fca5a5',
+                    background: '#fef2f2', color: '#dc2626', fontWeight: '600',
+                    fontSize: '13px', cursor: isProcessing ? 'wait' : 'pointer'
+                  }}
+                >
+                  <RotateCcw size={15} /> Önceki Hale Geri Al
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

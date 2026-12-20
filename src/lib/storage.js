@@ -30,6 +30,7 @@ const SYNCED_KEYS = [
   'mevzuat_teblig_ticari',
   'mevzuat_teblig_amator',
   'mevzuat_meta',
+  'mevzuat_by_year',
 ];
 
 // Supabase'den TÜM verileri çek ve localStorage'a yaz

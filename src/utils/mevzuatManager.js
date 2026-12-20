@@ -47,10 +47,37 @@ export const MEVZUAT_CONFIG = {
   },
 };
 
-export function getMevzuatArticles(tabKey) {
+function loadYearlyStore() {
+  try {
+    const raw = localStorage.getItem('mevzuat_by_year');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+export function getMevzuatArticles(tabKey, year = null) {
   const cfg = MEVZUAT_CONFIG[tabKey];
   if (!cfg) return [];
   try {
+    if (year) {
+      const store = loadYearlyStore();
+      const yrStr = String(year);
+      if (Array.isArray(store[yrStr]?.[tabKey]) && store[yrStr][tabKey].length > 0) {
+        return store[yrStr][tabKey];
+      }
+      // Seçili yıl için özel kayıt yoksa, ondan küçük en yakın kayıtlı yılı miras al
+      const lowerYears = Object.keys(store)
+        .map(Number)
+        .filter((y) => !isNaN(y) && y < Number(year) && Array.isArray(store[String(y)]?.[tabKey]) && store[String(y)][tabKey].length > 0)
+        .sort((a, b) => b - a);
+      if (lowerYears.length > 0) {
+        return store[String(lowerYears[0])][tabKey];
+      }
+    }
+
     const saved = localStorage.getItem(cfg.storageKey);
     if (saved) {
       const parsed = JSON.parse(saved);
@@ -64,31 +91,50 @@ export function getMevzuatArticles(tabKey) {
   return cfg.defaultData || [];
 }
 
-export function getMevzuatMeta() {
+export function getMevzuatMeta(year = null, tabKey = null) {
   try {
     const saved = localStorage.getItem('mevzuat_meta');
-    if (saved) return JSON.parse(saved);
+    if (saved) {
+      const meta = JSON.parse(saved);
+      if (year && tabKey) {
+        return meta[`${year}_${tabKey}`] || meta[tabKey] || null;
+      }
+      return meta;
+    }
   } catch (e) {}
-  return {};
+  return year && tabKey ? null : {};
 }
 
-export async function saveMevzuatArticles(tabKey, articles, sourceInfo = 'Kopyala-Yapıştır') {
+export async function saveMevzuatArticles(tabKey, articles, sourceInfo = 'Kopyala-Yapıştır', year = null) {
   const cfg = MEVZUAT_CONFIG[tabKey];
   if (!cfg) throw new Error('Geçersiz mevzuat türü');
 
-  // 1. localStorage + Supabase (ipc_storage) kaydı
-  setItem(cfg.storageKey, JSON.stringify(articles));
+  if (year) {
+    const store = loadYearlyStore();
+    const yrStr = String(year);
+    if (!store[yrStr]) store[yrStr] = {};
+    store[yrStr][tabKey] = articles;
+    setItem('mevzuat_by_year', JSON.stringify(store));
+  } else {
+    setItem(cfg.storageKey, JSON.stringify(articles));
+  }
 
-  // 2. Meta bilgiyi güncelle
-  const meta = getMevzuatMeta();
-  meta[tabKey] = {
+  // Meta bilgiyi güncelle
+  const meta = getMevzuatMeta() || {};
+  const metaEntry = {
     updatedAt: new Date().toISOString(),
     count: articles.length,
     source: sourceInfo,
+    year: year || null,
   };
+  if (year) {
+    meta[`${year}_${tabKey}`] = metaEntry;
+  } else {
+    meta[tabKey] = metaEntry;
+  }
   setItem('mevzuat_meta', JSON.stringify(meta));
 
-  // 3. Yerel dev sunucusu çalışıyorsa JSON dosyasını da güncelle (canlıda sessizce geç)
+  // Yerel dev sunucusu çalışıyorsa JSON dosyasını da güncelle (canlıda sessizce geç)
   try {
     await fetch('/api/save-articles', {
       method: 'POST',
@@ -99,8 +145,8 @@ export async function saveMevzuatArticles(tabKey, articles, sourceInfo = 'Kopyal
     // Canlı sitede /api/save-articles olmayabilir, Supabase kaydı yeterlidir
   }
 
-  // 4. Kanun Rehberi ve diğer dinleyicileri bilgilendir
-  window.dispatchEvent(new CustomEvent('mevzuatUpdated', { detail: { tabKey } }));
+  // Kanun Rehberi ve diğer dinleyicileri bilgilendir
+  window.dispatchEvent(new CustomEvent('mevzuatUpdated', { detail: { tabKey, year } }));
   return true;
 }
 
