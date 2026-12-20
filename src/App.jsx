@@ -196,7 +196,7 @@ function App() {
   };
 
   const [cezalarData, setCezalarData] = useState(() => {
-    const saved = localStorage.getItem('cezalarData_active_v3');
+    const saved = localStorage.getItem('cezalarData_active_v4');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -257,7 +257,7 @@ function App() {
           if (list.length > 0) {
             setCezalarData(list);
             if (selectedWorkYear === activeSystemYear) {
-              localStorage.setItem('cezalarData_active_v3', JSON.stringify(list));
+              localStorage.setItem('cezalarData_active_v4', JSON.stringify(list));
             }
             return;
           }
@@ -273,7 +273,7 @@ function App() {
 
   useEffect(() => {
     if (selectedWorkYear === activeSystemYear) {
-      localStorage.setItem('cezalarData_active_v3', JSON.stringify(cezalarData));
+      localStorage.setItem('cezalarData_active_v4', JSON.stringify(cezalarData));
     }
   }, [cezalarData, selectedWorkYear, activeSystemYear]);
 

@@ -69,7 +69,7 @@ export default function RevaluationRate({ selectedWorkYear }) {
       const data = await response.json();
       if (data.success) {
         if (Array.isArray(data.cezalar)) {
-          localStorage.setItem('cezalarData_active_v3', JSON.stringify(data.cezalar));
+          localStorage.setItem('cezalarData_active_v4', JSON.stringify(data.cezalar));
           setItem('cezalar', JSON.stringify(data.cezalar));
         }
         if (data.meta) {
@@ -108,7 +108,7 @@ export default function RevaluationRate({ selectedWorkYear }) {
       const data = await response.json();
       if (data.success) {
         if (Array.isArray(data.cezalar)) {
-          localStorage.setItem('cezalarData_active_v3', JSON.stringify(data.cezalar));
+          localStorage.setItem('cezalarData_active_v4', JSON.stringify(data.cezalar));
           setItem('cezalar', JSON.stringify(data.cezalar));
         }
         if (data.meta) {
