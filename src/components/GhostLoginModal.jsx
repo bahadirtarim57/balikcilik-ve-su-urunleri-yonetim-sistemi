@@ -3,25 +3,48 @@ import { Users, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { sortPersonnelByHierarchy } from '../utils/hierarchy';
 
-export default function GhostLoginModal({ isOpen, onClose }) {
+export default function GhostLoginModal({ isOpen, onClose, selectedUnitType, selectedUnit, selectedDistrict }) {
   const { impersonate } = useAuth();
   const [ghostSearch, setGhostSearch] = useState('');
   const [ghostPersonnelList, setGhostPersonnelList] = useState([]);
 
+  const activeTargetUnit =
+    selectedUnitType === 'İlçe'
+      ? (selectedDistrict ? `${selectedDistrict} İlçe Tarım ve Orman Müdürlüğü` : '')
+      : (selectedUnitType === 'Şube' ? (selectedUnit || '') : '');
+
   useEffect(() => {
     if (!isOpen) return;
     setGhostSearch('');
+    if (!activeTargetUnit) {
+      setGhostPersonnelList([]);
+      return;
+    }
     try {
       const saved = JSON.parse(localStorage.getItem('bsusy_personnel_data') || '[]');
       if (Array.isArray(saved)) {
-        setGhostPersonnelList(sortPersonnelByHierarchy(saved));
+        const norm = (s) => String(s || '').replace(/\u00a0/g, ' ').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+        const targetNorm = norm(activeTargetUnit);
+        const targetShort = targetNorm
+          .replace(' ilçe tarım ve orman müdürlüğü', '')
+          .replace(' ilçe tarım müdürlüğü', '')
+          .trim();
+
+        const unitMatched = saved.filter((p) => {
+          const u = norm(p.birim || p.unit || '');
+          if (!u) return false;
+          if (u === targetNorm || u.includes(targetNorm) || targetNorm.includes(u)) return true;
+          if (targetShort && targetShort.length >= 3 && u.includes(targetShort)) return true;
+          return false;
+        });
+        setGhostPersonnelList(sortPersonnelByHierarchy(unitMatched));
       } else {
         setGhostPersonnelList([]);
       }
     } catch (e) {
       setGhostPersonnelList([]);
     }
-  }, [isOpen]);
+  }, [isOpen, activeTargetUnit]);
 
   if (!isOpen) return null;
 
@@ -160,9 +183,11 @@ export default function GhostLoginModal({ isOpen, onClose }) {
           ))}
           {filteredList.length === 0 && (
             <div style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b', fontSize: '13.5px' }}>
-              {ghostPersonnelList.length === 0
-                ? 'Henüz şube personeli yüklenmemiş. Sistem Ayarları → Detaylı Yetki Matrisi bölümünden "Personelleri Getir" butonuna basın.'
-                : 'Aramanızla eşleşen personel bulunamadı.'}
+              {!activeTargetUnit
+                ? 'Lütfen önce üst bardan Birim (Şube/İlçe) ve Şube/İlçe Adını seçin.'
+                : ghostPersonnelList.length === 0
+                  ? `"${activeTargetUnit}" için kayıtlı personel bulunamadı. Detaylı Yetki Matrisi bölümünden "Personelleri Getir" butonuna basın.`
+                  : 'Aramanızla eşleşen personel bulunamadı.'}
             </div>
           )}
         </div>

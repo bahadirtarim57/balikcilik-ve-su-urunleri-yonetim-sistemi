@@ -666,7 +666,13 @@ function App() {
           </div>
         </main>
       </div>
-      <GhostLoginModal isOpen={showGhostModal} onClose={() => setShowGhostModal(false)} />
+      <GhostLoginModal
+        isOpen={showGhostModal}
+        onClose={() => setShowGhostModal(false)}
+        selectedUnitType={selectedUnitType}
+        selectedUnit={selectedUnit}
+        selectedDistrict={selectedDistrict}
+      />
     </Router>
   );
 }
