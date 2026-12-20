@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Lock, Eye, EyeOff, Fish, Scale, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
 import { PERSONELLER, EXCEL_PROVINCE } from '../utils/excelData';
 import { toast } from 'react-hot-toast';
-import { findPersonnelByEmail, verifyPassword, hashPassword, savePersonnelPassword, generatePassword, sendPasswordResetEmail, isEmailJSConfigured } from '../utils/emailService';
+import { findPersonnelByEmail, verifyPassword, hashPassword, generatePassword, sendPasswordResetEmail, isEmailJSConfigured } from '../utils/emailService';
+import { syncPgtsEmailDataFromSupabase, savePgtsPasswordToSupabase } from '../lib/storage';
 
 const Login = ({ onLogin, activeUnitName, selectedCity }) => {
   const [email, setEmail] = useState('');
@@ -38,6 +39,9 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
     }
 
     try {
+      // PGTS ortak Supabase verisinden en güncel e-posta/şifre ve yetki listesini anlık çek
+      await syncPgtsEmailDataFromSupabase();
+
       // E-posta ile personel ara
       const personnelInfo = findPersonnelByEmail(email);
       
@@ -113,6 +117,21 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
       return;
     }
 
+    // Sadece BSÜSY Detaylı Yetki Matrisi'nde kayıtlı şube/birim personelleri giriş yapabilir
+    let bsusyPersonnel = [];
+    try {
+      bsusyPersonnel = JSON.parse(localStorage.getItem('bsusy_personnel_data') || '[]');
+    } catch (e) {}
+
+    if (Array.isArray(bsusyPersonnel) && bsusyPersonnel.length > 0) {
+      const normName = (s) => String(s || '').replace(/\u00a0/g, ' ').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+      const matchedBsusy = bsusyPersonnel.find((bp) => normName(bp.adSoyad || bp.name) === normName(pName));
+      if (!matchedBsusy) {
+        setLoginError('Bu sisteme giriş yetkiniz bulunmamaktadır. Sadece yetkili şube personelleri giriş yapabilir.');
+        return;
+      }
+    }
+
     const personProvince = edits.province || p.province || EXCEL_PROVINCE;
     if (selectedCity && personProvince.toLowerCase() !== selectedCity.toLowerCase()) {
       setLoginError('Seçili ile ait bir personel değilsiniz.');
@@ -121,6 +140,8 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
 
     const finalP = {
       ...p,
+      name: pName,
+      originalName: pName,
       adSoyad: pName,
       birim: edits.unit || p.birim || p.unit,
       unvan: edits.title || p.unvan || p.title,
@@ -162,11 +183,12 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
 
     setIsLoading(true);
     try {
+      await syncPgtsEmailDataFromSupabase();
       const pInfo = findPersonnelByEmail(email);
-      const newHash = await hashPassword(newPassword);
-      savePersonnelPassword(pInfo.name, email, newHash);
+      const newHash = hashPassword(newPassword);
+      await savePgtsPasswordToSupabase(pInfo.name, email, newHash);
       
-      toast.success('Şifreniz başarıyla değiştirildi! Giriş yapılıyor...');
+      toast.success('Şifreniz başarıyla değiştirildi! (PGTS ile senkronize edildi)');
       setIsResetting(false);
       
       handleSuccessfulLogin(pInfo);
@@ -183,6 +205,7 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
       return;
     }
 
+    await syncPgtsEmailDataFromSupabase();
     const pInfo = findPersonnelByEmail(email);
     if (!pInfo) {
       setLoginError('Bu e-posta adresi ile kayıtlı personel bulunamadı.');
@@ -199,8 +222,8 @@ const Login = ({ onLogin, activeUnitName, selectedCity }) => {
 
     try {
       const newTempPassword = generatePassword();
-      const newHash = await hashPassword(newTempPassword);
-      savePersonnelPassword(pInfo.name, email, newHash);
+      const newHash = hashPassword(newTempPassword);
+      await savePgtsPasswordToSupabase(pInfo.name, email, newHash);
 
       const success = await sendPasswordResetEmail(email, pInfo.name, newTempPassword);
       if (success) {

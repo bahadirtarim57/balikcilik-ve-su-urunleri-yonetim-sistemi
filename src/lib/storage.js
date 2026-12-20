@@ -313,3 +313,86 @@ export async function fetchPgtsBranchPersonnel(targetUnitName) {
 
   return sortPersonnelByHierarchy(result);
 }
+
+/**
+ * Giriş anında PGTS'nin ortak Supabase app_settings -> personnelEmailData verisini
+ * ve BSÜSY personel/yetki listesini anlık olarak çeker (önbellek gecikmesini sıfırlar).
+ */
+export async function syncPgtsEmailDataFromSupabase() {
+  try {
+    const [{ data: appRows }, { data: ipcRows }] = await Promise.all([
+      supabase
+        .from('app_settings')
+        .select('setting_key, setting_value')
+        .in('setting_key', ['personnelEmailData', 'editedPersonnelData']),
+      supabase
+        .from('ipc_storage')
+        .select('key, value')
+        .in('key', ['bsusy_personnel_data', 'bsusy_area_permissions']),
+    ]);
+
+    if (appRows) {
+      appRows.forEach(({ setting_key, setting_value }) => {
+        if (setting_value !== null && setting_value !== undefined) {
+          const strVal = typeof setting_value === 'string' ? setting_value : JSON.stringify(setting_value);
+          localStorage.setItem(setting_key, strVal);
+        }
+      });
+    }
+
+    if (ipcRows) {
+      ipcRows.forEach(({ key, value }) => {
+        if (value !== null && value !== undefined) {
+          const strVal = typeof value === 'string' ? value : JSON.stringify(value);
+          localStorage.setItem(key, strVal);
+        }
+      });
+    }
+  } catch (err) {
+    console.warn('Anlık şifre senkronizasyonu hatası:', err);
+  }
+}
+
+/**
+ * BSÜSY'de şifre değiştirildiğinde/sıfırlandığında PGTS ile ortak
+ * Supabase app_settings -> personnelEmailData kaydını güvenli şekilde günceller.
+ */
+export async function savePgtsPasswordToSupabase(personnelName, email, passwordHash) {
+  let emailData = {};
+  try {
+    const { data } = await supabase
+      .from('app_settings')
+      .select('setting_value')
+      .eq('setting_key', 'personnelEmailData')
+      .maybeSingle();
+
+    if (data?.setting_value) {
+      emailData = typeof data.setting_value === 'string'
+        ? JSON.parse(data.setting_value)
+        : { ...data.setting_value };
+    } else {
+      emailData = JSON.parse(localStorage.getItem('personnelEmailData') || '{}');
+    }
+  } catch (e) {
+    try {
+      emailData = JSON.parse(localStorage.getItem('personnelEmailData') || '{}');
+    } catch (_) {}
+  }
+
+  if (!emailData[personnelName]) emailData[personnelName] = {};
+  if (email) emailData[personnelName].email = email;
+  emailData[personnelName].passwordHash = passwordHash;
+
+  localStorage.setItem('personnelEmailData', JSON.stringify(emailData));
+
+  try {
+    await supabase
+      .from('app_settings')
+      .upsert(
+        { setting_key: 'personnelEmailData', setting_value: emailData },
+        { onConflict: 'setting_key' }
+      );
+  } catch (err) {
+    console.warn('Supabase şifre kaydetme hatası:', err);
+  }
+}
