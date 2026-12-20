@@ -48,10 +48,10 @@ export default function RevaluationRate({ selectedWorkYear }) {
     }
 
     const confirmMsg =
-      `%${percentage} Yeniden Değerlendirme Oranı uygulanacak ve aktif yıl ${yearNum} olarak güncellenecektir:\n\n` +
-      `• Tüm sistem ceza oranları (İPC Cetveli, Hesaplama, Kanun Rehberi)\n` +
-      `• A6 Dijital ve A5 Baskı PDF El Kitapçıkları\n` +
-      `• PowerPoint Görsel Sunumu (.pptx + önizleme PDF)\n\n` +
+      `%${percentage} Yeniden Değerlendirme Oranı uygulanacak ve ${yearNum} yılı güncellenecektir:\n\n` +
+      `• Tüm sistem ceza oranları\n` +
+      `• İPC El Kitabı ve Kitapçığı\n` +
+      `• İPC El Kitabı Sunumu\n\n` +
       `(İşlem öncesi otomatik yedek alınacaktır. İstediğiniz zaman geri alabilirsiniz.)\n\nOnaylıyor musunuz?`;
 
     if (!window.confirm(confirmMsg)) return;
@@ -134,7 +134,7 @@ export default function RevaluationRate({ selectedWorkYear }) {
       <div className="module-header glass-panel" style={{ marginBottom: '20px' }}>
         <div className="header-left">
           <h2><TrendingUp size={24} style={{ marginRight: '8px', verticalAlign: 'middle' }} />Yeniden Değerlendirme Oranı</h2>
-          <p>Tek tıkla tüm idari para cezalarını, A6/A5 PDF kitapçıklarını ve PowerPoint sunumunu yeni yıla güncelleyin.</p>
+          <p>Tek tıkla tüm idari para cezalarını, kitapçıkları ve sunumu seçili yıla güncelleyin.</p>
         </div>
       </div>
 
@@ -144,7 +144,7 @@ export default function RevaluationRate({ selectedWorkYear }) {
             <TrendingUp size={20} /> Yeniden Değerlendirme (Toplu Güncelleme)
           </h3>
           <span style={{ fontSize: '12px', fontWeight: '700', padding: '4px 12px', borderRadius: '20px', background: '#fef3c7', color: '#92400e' }}>
-            Aktif Yıl: {meta.activeYear || meta.year}
+            Seçili Yıl: {selectedWorkYear || targetYear || meta.activeYear || meta.year}
           </span>
         </div>
 
@@ -153,10 +153,10 @@ export default function RevaluationRate({ selectedWorkYear }) {
             <Database size={16} color="#2563eb" /> Tüm Sistem Cezaları
           </div>
           <div style={{ padding: '10px 12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12.5px', color: '#334155', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BookOpen size={16} color="#059669" /> A6 &amp; A5 PDF Kitapçıkları
+            <BookOpen size={16} color="#059669" /> İPC El Kitabı ve Kitapçığı
           </div>
           <div style={{ padding: '10px 12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12.5px', color: '#334155', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Presentation size={16} color="#ea580c" /> PowerPoint Sunumu
+            <Presentation size={16} color="#ea580c" /> İPC El Kitabı Sunumu
           </div>
         </div>
 

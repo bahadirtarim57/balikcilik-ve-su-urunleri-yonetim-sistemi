@@ -458,34 +458,56 @@ def main():
 
     meta = load_meta()
     old_year = int(meta.get("activeYear") or meta.get("year") or 2026)
-    docs_year = int(meta.get("docsYear") or 2027)
+    docs_year = int(meta.get("docsYear") or old_year)
     new_year = int(args.year) if args.year else (old_year + 1)
     multiplier = Decimal("1") + (Decimal(str(args.percentage)) / Decimal("100"))
 
-    # 1. Yedek al ve eski yılı kalıcı arşive kaydet
+    # 1. Yedek al
     create_backup()
-    archive_year_files(old_year, include_docs=False)
 
-    # 2. Sistem cezalarını güncelle ve yeni yılı da arşive yaz
+    # Kaynak yılı belirle:
+    # - Hedef yılın arşivi zaten varsa (aynı yıl içinde ek artış) -> hedef yılın mevcut dosyalarını baz al
+    # - Hedef yıl ilk kez oluşturuluyorsa (ör. 2028) -> bir önceki yılın (2027) arşivini baz al
+    target_arsiv_dir = os.path.join(ARSIV_DIR, str(new_year))
+    prev_arsiv_dir = os.path.join(ARSIV_DIR, str(new_year - 1))
+
+    if os.path.exists(os.path.join(target_arsiv_dir, "cezalar.json")):
+        source_year = new_year
+        source_dir = target_arsiv_dir
+    elif os.path.exists(os.path.join(prev_arsiv_dir, "cezalar.json")):
+        source_year = new_year - 1
+        source_dir = prev_arsiv_dir
+    else:
+        source_year = old_year
+        source_dir = None
+
+    # Kaynak dosyaları çalışma dizinine kopyala (varsa arşivden)
+    if source_dir:
+        src_cezalar = os.path.join(source_dir, "cezalar.json")
+        if os.path.exists(src_cezalar):
+            shutil.copy2(src_cezalar, EXCEL_JSON)
+        for fname, dest in [
+            ("IPC_El_Kitabi.pdf", PDF_A6_FILE),
+            ("IPC_Kitapcigi.pdf", PDF_A5_FILE),
+            ("IPC_El_Kitabi_Sunumu.pptx", PPTX_FILE),
+            ("IPC_El_Kitabi_Sunumu.pdf", PPTX_PDF_FILE),
+        ]:
+            src_doc = os.path.join(source_dir, fname)
+            if os.path.exists(src_doc):
+                shutil.copy2(src_doc, dest)
+        docs_year = source_year
+
+    # 2. Sistem cezalarını güncelle ve yeni yılı arşive yaz
     json_updated, items = update_excel_json(multiplier)
     archive_year_files(new_year, include_docs=False)
 
-    # 3. Kitapçıklar ve PowerPoint: yeni yıl geçişinde (>) veya aynı yıl içi ek artışta (==) güncelle
-    pptx_changes = 0
-    pptx_pdf_ok = False
-    a6_changes = 0
-    a5_changes = 0
-    docs_updated = False
-
-    if new_year >= docs_year:
-        if new_year > docs_year:
-            archive_year_files(docs_year, include_docs=True)
-        a6_changes = update_pdf(PDF_A6_FILE, multiplier, docs_year, new_year)
-        a5_changes = update_pdf(PDF_A5_FILE, multiplier, docs_year, new_year)
-        pptx_changes, pptx_pdf_ok = update_pptx(multiplier, docs_year, new_year)
-        docs_year = new_year
-        docs_updated = True
-        archive_year_files(new_year, include_docs=True)
+    # 3. Kitapçıklar ve PowerPoint'i kaynak yıldan hedef yıla güncelle
+    a6_changes = update_pdf(PDF_A6_FILE, multiplier, docs_year, new_year)
+    a5_changes = update_pdf(PDF_A5_FILE, multiplier, docs_year, new_year)
+    pptx_changes, pptx_pdf_ok = update_pptx(multiplier, docs_year, new_year)
+    docs_year = new_year
+    docs_updated = True
+    archive_year_files(new_year, include_docs=True)
 
     # 4. Meta güncelle
     available_years = sorted(list(set(meta.get("availableYears", []) + [old_year, new_year])))
