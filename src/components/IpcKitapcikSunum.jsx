@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, FileText, Presentation, Download, ExternalLink, Eye, Printer } from 'lucide-react';
+import { BookOpen, FileText, Presentation, Download, ExternalLink, Eye, Printer, RefreshCw } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
   const [docMeta, setDocMeta] = useState({ activeYear: 2026, year: 2026, docsYear: 2026, updatedAt: null });
   const [selectedId, setSelectedId] = useState('el-kitabi');
   const [pptxPdfAvailable, setPptxPdfAvailable] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
   const isArchiveView = Boolean(selectedWorkYear && activeSystemYear && selectedWorkYear !== activeSystemYear);
   const basePath = isArchiveView ? `/dokumanlar/arsiv/${selectedWorkYear}` : '/dokumanlar';
@@ -65,14 +68,59 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
   const selectedDoc = documents.find((d) => d.id === selectedId) || documents[0];
   const canPreviewSelected = !selectedDoc.isPresentation || pptxPdfAvailable;
 
+  const handleRegenerateFromData = async () => {
+    if (!window.confirm(`${activeYear} yılı güncel İPC Cetveli kayıtlarından İPC El Kitabı, İPC Kitapçığı ve Sunum yeniden üretilecek (mevcut dosyalar otomatik yedeklenir). Onaylıyor musunuz?`)) {
+      return;
+    }
+    setIsRegenerating(true);
+    const tId = toast.loading('Kitapçıklar ve sunum güncel verilerden üretiliyor...');
+    try {
+      const res = await fetch('/api/regenerate-booklets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ year: activeYear }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDocMeta((prev) => ({ ...prev, updatedAt: new Date().toISOString() }));
+        toast.success(`Tamamlandı! ${data.recordCount} kayıtla kitapçıklar ve sunum yenilendi.`, { id: tId });
+      } else {
+        toast.error('Üretim hatası: ' + (data.error || 'Bilinmeyen hata'), { id: tId });
+      }
+    } catch (err) {
+      toast.error('Bağlantı hatası: ' + err.message, { id: tId });
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1440px', margin: '0 auto' }}>
       {/* Üst Başlık */}
-      <div style={{ background: 'white', borderRadius: '16px', padding: '18px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 6px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <BookOpen size={20} />
+      <div style={{ background: 'white', borderRadius: '16px', padding: '18px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 6px rgba(0,0,0,0.04)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <BookOpen size={20} />
+          </div>
+          <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>{activeYear} İPC El Kitabı ve Sunum</h2>
         </div>
-        <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>{activeYear} İPC El Kitabı ve Sunum</h2>
+
+        {isLocalhost && !isArchiveView && (
+          <button
+            onClick={handleRegenerateFromData}
+            disabled={isRegenerating}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '8px',
+              padding: '9px 16px', borderRadius: '10px', border: '1px solid #bfdbfe',
+              background: isRegenerating ? '#f1f5f9' : '#eff6ff',
+              color: '#1d4ed8', fontWeight: '600', fontSize: '13px',
+              cursor: isRegenerating ? 'wait' : 'pointer'
+            }}
+          >
+            <RefreshCw size={15} />
+            {isRegenerating ? 'Üretiliyor...' : 'Güncel Veriden Yeniden Üret'}
+          </button>
+        )}
       </div>
 
       {/* 3 Sade Kart */}

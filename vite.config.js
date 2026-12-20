@@ -157,6 +157,59 @@ const apiPlugin = () => ({
             res.end(JSON.stringify({ success: false, error: 'Geri alma çıktısı okunamadı.' }));
           }
         });
+      } else if (req.url === '/api/save-cezalar' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => body += chunk.toString());
+        req.on('end', () => {
+          try {
+            const { cezalar, year } = JSON.parse(body);
+            if (!Array.isArray(cezalar)) throw new Error('Geçersiz ceza listesi');
+            const payload = JSON.stringify({ TümCezalar: cezalar }, null, 2);
+            fs.writeFileSync(path.resolve('src/data', 'excel_cezalar.json'), payload, 'utf-8');
+            if (year) {
+              const arsivDir = path.resolve('public/dokumanlar/arsiv', String(year));
+              fs.mkdirSync(arsivDir, { recursive: true });
+              fs.writeFileSync(path.join(arsivDir, 'cezalar.json'), payload, 'utf-8');
+            }
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true }));
+          } catch (error) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: false, error: error.message }));
+          }
+        });
+      } else if (req.url === '/api/regenerate-booklets' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => body += chunk.toString());
+        req.on('end', () => {
+          try {
+            const { year } = body ? JSON.parse(body) : {};
+            const scriptPath = path.resolve('scripts', 'generate_booklets.py');
+            const args = ['-X', 'utf8', scriptPath];
+            if (year) args.push('--year', String(year));
+            execFile('python', args, { maxBuffer: 1024 * 1024 * 20 }, (error, stdout, stderr) => {
+              res.setHeader('Content-Type', 'application/json');
+              if (error) {
+                res.statusCode = 500;
+                return res.end(JSON.stringify({ success: false, error: stderr || error.message }));
+              }
+              try {
+                const parsed = JSON.parse(stdout.trim());
+                res.statusCode = parsed.success ? 200 : 500;
+                res.end(JSON.stringify(parsed));
+              } catch (e) {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ success: false, error: 'Üretim çıktısı okunamadı.' }));
+              }
+            });
+          } catch (error) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: false, error: error.message }));
+          }
+        });
       } else if (req.url === '/api/publish' && req.method === 'POST') {
         res.setHeader('Content-Type', 'application/json');
 

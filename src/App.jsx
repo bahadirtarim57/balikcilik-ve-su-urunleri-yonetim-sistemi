@@ -277,6 +277,15 @@ function App() {
     }
   }, [cezalarData, selectedWorkYear, activeSystemYear]);
 
+  const syncCezalarToDisk = (updatedList) => {
+    if (selectedWorkYear !== activeSystemYear) return;
+    fetch('/api/save-cezalar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cezalar: updatedList, year: activeSystemYear })
+    }).catch(() => {});
+  };
+
   const handleSaveItem = (item) => {
     setCezalarData(prev => {
       const list = [...prev];
@@ -289,12 +298,17 @@ function App() {
         list.push(item);
         toast.success('Yeni kayıt başarıyla eklendi!', { icon: '✨' });
       }
+      syncCezalarToDisk(list);
       return list;
     });
   };
 
   const handleDeleteItem = (itemId) => {
-    setCezalarData(prev => prev.filter(i => i.id !== itemId));
+    setCezalarData(prev => {
+      const next = prev.filter(i => i.id !== itemId);
+      syncCezalarToDisk(next);
+      return next;
+    });
     toast.success('Kayıt silindi.', { icon: '🗑️' });
   };
 
