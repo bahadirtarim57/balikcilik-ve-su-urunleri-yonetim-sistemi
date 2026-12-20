@@ -32,7 +32,7 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
   };
   
   const [sections, setSections] = useState(() => {
-    const saved = localStorage.getItem('sidebar_config_v4');
+    const saved = localStorage.getItem('sidebar_config_v5');
     if (saved) {
       try { 
         let parsed = JSON.parse(saved); 
@@ -88,7 +88,7 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
         });
         
         // Save cleaned version back so duplicates are gone from localStorage too
-        localStorage.setItem('sidebar_config_v4', JSON.stringify(parsed));
+        localStorage.setItem('sidebar_config_v5', JSON.stringify(parsed));
         
         return parsed;
       } catch (e) { return defaultSections; }
@@ -131,9 +131,14 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
     const savedRoles = JSON.parse(localStorage.getItem('user_roles') || '{}');
     setUserRoles(savedRoles);
 
-    const mData = localStorage.getItem('modulePermissionsData');
+    const mData = localStorage.getItem('bsusy_area_permissions') || localStorage.getItem('modulePermissionsData');
     if (mData) {
       try { setModulePermissions(JSON.parse(mData)); } catch(e) {}
+    }
+    const reloadAreaPerms = () => { const d = localStorage.getItem('bsusy_area_permissions'); if (d) { try { setModulePermissions(JSON.parse(d)); } catch(e) {} } };
+    window.addEventListener('permissionsUpdated', reloadAreaPerms);
+    window.addEventListener('settingsSynced', reloadAreaPerms);
+    if (false) {
     }
 
     const savedPermissions = JSON.parse(localStorage.getItem('role_permissions') || 'null');
@@ -160,41 +165,36 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
   const isManager = realRole !== 'Personel';
 
   const hasAccess = (menuId, sectionId) => {
-    if (menuId === '/brifing') return true;
     if (currentRole === 'Genel Koordinatör') return true;
 
-    // Modül Bazlı Yetkilendirme Kontrolü (RBAC)
+    const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
+    const perms = modulePermissions[pName] || {};
+    if (perms.tumu) return true;
+
+    if (menuId === '/') return true;
+    if (menuId === '/brifing') return !!perms.brifing;
+
+    if (sectionId === 'section-genel' && !menuId) return true;
+    if (sectionId === 'section-ruhsat' || (menuId && menuId.startsWith('/ruhsat'))) return !!perms.ruhsat;
+    if (sectionId === 'section-stok' || menuId === '/stok-tespiti') return !!perms.kaynak;
+    if (sectionId === 'section-tesis' || ['/tesis-yonetimi', '/sunum-modu', '/harita-radar'].includes(menuId)) return !!perms.yetistiricilik;
+
+    if (sectionId === 'section-mevzuat') {
+      if (menuId === '/yeniden-degerlendirme') return !!perms.avcilik || !!perms.ayarlar;
+      return !!perms.avcilik;
+    }
+
+    if (sectionId === 'section-ipc') {
+      if (!menuId) return !!perms.avcilik || !!perms.istatistik;
+      if (menuId === '/raporlar' || menuId === '/arsiv') return !!perms.istatistik || !!perms.avcilik;
+      return !!perms.avcilik;
+    }
+
     if (sectionId === 'section-ayarlar') {
-      const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
-      const perms = modulePermissions[pName] || {};
-      
-      if (currentRole === 'Genel Koordinatör' || perms.ayarlar) {
-        if (currentRole !== 'Genel Koordinatör') {
-          if (!menuId) return true;
-          if (menuId === '/personel' || menuId === '/yeniden-degerlendirme') return true;
-          return false;
-        }
-        return true;
-      }
-      return false;
+      return !!perms.ayarlar;
     }
 
-    if (sectionId && sectionId !== 'section-genel' && sectionId !== 'section-ayarlar') {
-      const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
-      const perms = modulePermissions[pName] || {};
-      
-      if (sectionId === 'section-ruhsat') return !!perms.ruhsat;
-      if (sectionId === 'section-stok') return !!perms.stok;
-      if (sectionId === 'section-tesis') return !!perms.yetistiricilik;
-      if (sectionId === 'section-mevzuat') return !!perms.ihlaller;
-      if (sectionId === 'section-ipc') return !!perms.ihlaller;
-    }
-
-    if (menuId.startsWith('/formlar/')) return true;
-    let checkPath = menuId;
-    if (menuId.startsWith('/ruhsat/')) checkPath = '/ruhsat';
-    const allowedMenus = rolePermissions[currentRole] || [];
-    return allowedMenus.includes(checkPath);
+    return false;
   };
 
   const handleAdminReset = () => {
@@ -243,7 +243,7 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
       const [removed] = newSections.splice(source.index, 1);
       newSections.splice(destination.index, 0, removed);
       setSections(newSections);
-      localStorage.setItem('sidebar_config_v4', JSON.stringify(newSections));
+      localStorage.setItem('sidebar_config_v5', JSON.stringify(newSections));
       return;
     }
     
@@ -260,7 +260,7 @@ const Sidebar = ({ selectedCity, selectedUnit, currentUser, setCurrentUser, isMo
       destItems.splice(destination.index, 0, removed);
       
       setSections(newSections);
-      localStorage.setItem('sidebar_config_v4', JSON.stringify(newSections));
+      localStorage.setItem('sidebar_config_v5', JSON.stringify(newSections));
     }
   };
 

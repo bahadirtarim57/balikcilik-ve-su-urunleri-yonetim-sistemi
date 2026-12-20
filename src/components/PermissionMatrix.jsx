@@ -1,223 +1,343 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Shield } from 'lucide-react';
+import { Shield, Save, Download, UserPlus, Trash2, Search } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { setItem, fetchPgtsBranchPersonnel } from '../lib/storage';
 
-const DEFAULT_SIDEBAR = [
-  {
-    id: 'main_menu',
-    title: '1380 Sayılı Yasa İhlalleri Menüsü',
-    roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'],
-    items: [
-      { id: 'dashboard', label: 'Ana Sayfa', path: '/', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'] },
-      { id: 'cezalar', label: 'Cezalar', path: '/cezalar', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'] },
-      { id: 'kanun', label: 'Kanun Maddeleri', path: '/kanun-maddeleri', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'] },
-      { id: 'hesaplama', label: 'Ceza Hesaplama', path: '/hesaplama', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'] },
-      { id: 'arsiv', label: 'Arşiv', path: '/arsiv', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'] },
-      { id: 'raporlar', label: 'Raporlar', path: '/raporlar', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu'] },
-      { id: 'veri', label: 'Veri Yönetimi', path: '/veri-yonetimi', roles: ['Genel Koordinatör', 'Birim Sorumlusu'] },
-      { id: 'personel', label: 'Personel', path: '/personel', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu'] },
-      { id: 'ayarlar', label: 'Kurum Ayarları', path: '/ayarlar', roles: ['Genel Koordinatör', 'Yetkili Yönetici'] },
-      { id: 'rol', label: 'Rol Atamaları', path: '/rol-atamalari', roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'Birim Sorumlusu'] },
-      { id: 'yetki', label: 'Yetki Matrisi', path: '/yetki-matrisi', roles: ['Genel Koordinatör', 'Yetkili Yönetici'] }
-    ]
-  }
+export const BSUSY_AREAS = [
+  { key: 'tumu', label: 'Tümü' },
+  { key: 'avcilik', label: 'Avcılık' },
+  { key: 'yetistiricilik', label: 'Yetiştiricilik' },
+  { key: 'kaynak', label: 'Kaynak Yönetimi' },
+  { key: 'ruhsat', label: 'Ruhsat' },
+  { key: 'barinak', label: 'Barınak' },
+  { key: 'istatistik', label: 'İstatistik & Arşiv' },
+  { key: 'brifing', label: 'Brifing' },
+  { key: 'ayarlar', label: 'Sistem Ayarları' },
 ];
 
-const ALL_ROLES = [
-  'Genel Koordinatör',
-  'Yetkili Yönetici',
-  'İl Müdürü',
-  'İl Müdür Yardımcısı',
-  'Şube Müdürü',
-  'İlçe Müdürü',
-  'Birim Sorumlusu',
-  'Personel'
-];
+const ALL_AREA_KEYS = BSUSY_AREAS.filter((a) => a.key !== 'tumu').map((a) => a.key);
 
-export default function PermissionMatrix() {
-  const [sections, setSections] = useState([]);
-  const [isSaving, setIsSaving] = useState(false);
+export default function PermissionMatrix({ selectedCity, selectedUnitType, selectedUnit, selectedDistrict }) {
+  const [personnel, setPersonnel] = useState([]);
+  const [permissions, setPermissions] = useState({});
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isFetching, setIsFetching] = useState(false);
+  const [showAddRow, setShowAddRow] = useState(false);
+  const [newPerson, setNewPerson] = useState({ adSoyad: '', unvan: '' });
+
+  const activeTargetUnit =
+    selectedUnitType === 'İlçe'
+      ? (selectedDistrict ? `${selectedDistrict} İlçe Tarım ve Orman Müdürlüğü` : '')
+      : (selectedUnitType === 'Şube' ? (selectedUnit || '') : '');
 
   useEffect(() => {
-    const saved = localStorage.getItem('customSidebarMenu');
-    if (saved) {
+    const loadData = () => {
       try {
-        const parsed = JSON.parse(saved);
-        // Migration check for old flat structure
-        if (parsed.length > 0 && !parsed[0].items) {
-          setSections([{
-            id: 'main_menu',
-            title: '1380 Sayılı Yasa İhlalleri Menüsü',
-            roles: ['Genel Koordinatör', 'Yetkili Yönetici', 'İl Müdürü', 'İl Müdür Yardımcısı', 'Şube Müdürü', 'İlçe Müdürü', 'Birim Sorumlusu', 'Personel'],
-            items: parsed
-          }]);
-        } else {
-          setSections(parsed);
-        }
-      } catch (e) {
-        setSections(JSON.parse(JSON.stringify(DEFAULT_SIDEBAR)));
-      }
-    } else {
-      setSections(JSON.parse(JSON.stringify(DEFAULT_SIDEBAR)));
-    }
+        const savedP = JSON.parse(localStorage.getItem('bsusy_personnel_data') || '[]');
+        if (Array.isArray(savedP)) setPersonnel(savedP);
+      } catch (e) {}
+      try {
+        const savedPerm = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
+        if (savedPerm && typeof savedPerm === 'object') setPermissions(savedPerm);
+      } catch (e) {}
+    };
+    loadData();
+    window.addEventListener('settingsSynced', loadData);
+    return () => window.removeEventListener('settingsSynced', loadData);
   }, []);
 
-  const handleToggleRole = (sectionId, itemId, role) => {
-    if (role === 'Genel Koordinatör') return; // Cannot toggle Genel Koordinatör
+  const persistAll = (nextPersonnel, nextPerms) => {
+    setItem('bsusy_personnel_data', JSON.stringify(nextPersonnel));
+    setItem('bsusy_area_permissions', JSON.stringify(nextPerms));
+    window.dispatchEvent(new Event('permissionsUpdated'));
+  };
 
-    setSections(prevSections => {
-      const newSections = JSON.parse(JSON.stringify(prevSections)); // Deep copy
-      const section = newSections.find(s => s.id === sectionId);
-      if (!section) return prevSections;
+  const handleFetchFromPgts = async () => {
+    if (!activeTargetUnit) {
+      toast.error('Lütfen önce üst bardan Birim (Şube/İlçe) ve Şube/İlçe Adını seçin.');
+      return;
+    }
 
-      if (itemId === null) {
-        // Toggle for section itself
-        let currentRoles = section.roles || [];
-        if (currentRoles.includes('ALL')) {
-          currentRoles = [...ALL_ROLES];
-        }
-
-        if (currentRoles.includes(role)) {
-          section.roles = currentRoles.filter(r => r !== role);
-        } else {
-          section.roles = [...currentRoles, role];
-        }
-      } else {
-        // Toggle for specific item
-        const item = section.items.find(i => i.id === itemId);
-        if (!item) return prevSections;
-
-        let currentRoles = item.roles || [];
-        if (currentRoles.includes('ALL')) {
-          currentRoles = [...ALL_ROLES];
-        }
-
-        if (currentRoles.includes(role)) {
-          item.roles = currentRoles.filter(r => r !== role);
-        } else {
-          item.roles = [...currentRoles, role];
-        }
+    setIsFetching(true);
+    const tId = toast.loading(`${activeTargetUnit} personelleri getiriliyor...`);
+    try {
+      const fetched = await fetchPgtsBranchPersonnel(activeTargetUnit);
+      if (!fetched || fetched.length === 0) {
+        toast.error(`"${activeTargetUnit}" için PGTS'de kayıtlı personel bulunamadı. İsterseniz elle ekleyebilirsiniz.`, { id: tId });
+        return;
       }
 
-      return newSections;
+      const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
+      const merged = [...personnel];
+      let addedCount = 0;
+
+      fetched.forEach((fp) => {
+        const existingIdx = merged.findIndex((mp) => norm(mp.adSoyad) === norm(fp.adSoyad));
+        if (existingIdx >= 0) {
+          merged[existingIdx] = { ...merged[existingIdx], unvan: fp.unvan || merged[existingIdx].unvan, birim: fp.birim, email: fp.email || merged[existingIdx].email };
+        } else {
+          merged.push(fp);
+          addedCount++;
+        }
+      });
+
+      setPersonnel(merged);
+      persistAll(merged, permissions);
+      toast.success(`${fetched.length} personel getirildi (${addedCount} yeni eklendi).`, { id: tId });
+    } catch (err) {
+      toast.error('Personeller getirilirken hata oluştu: ' + err.message, { id: tId });
+    } finally {
+      setIsFetching(false);
+    }
+  };
+
+  const handleToggleArea = (personName, areaKey) => {
+    setPermissions((prev) => {
+      const current = { ...(prev[personName] || {}) };
+      if (areaKey === 'tumu') {
+        const nextVal = !current.tumu;
+        current.tumu = nextVal;
+        ALL_AREA_KEYS.forEach((k) => {
+          current[k] = nextVal;
+        });
+      } else {
+        current[areaKey] = !current[areaKey];
+        current.tumu = ALL_AREA_KEYS.every((k) => !!current[k]);
+      }
+      return { ...prev, [personName]: current };
     });
   };
 
-  const handleSave = () => {
-    setIsSaving(true);
-    try {
-      localStorage.setItem('customSidebarMenu', JSON.stringify(sections));
-      
-      const permissionsObj = {};
-      ALL_ROLES.forEach(role => {
-        const allowedPaths = [];
-        sections.forEach(section => {
-          if (section.items) {
-            section.items.forEach(item => {
-              if (item.roles && item.roles.includes(role)) {
-                if (item.path) allowedPaths.push(item.path);
-              }
-            });
-          }
-        });
-        permissionsObj[role] = allowedPaths;
-      });
-      localStorage.setItem('role_permissions', JSON.stringify(permissionsObj));
-      
-      toast.success('Yetki matrisi başarıyla kaydedildi.');
-    } catch (error) {
-      toast.error('Kaydedilirken bir hata oluştu.');
-    } finally {
-      setIsSaving(false);
-    }
+  const handleSaveMatrix = () => {
+    persistAll(personnel, permissions);
+    toast.success('Detaylı Yetki Matrisi kaydedildi ve uygulandı.');
   };
 
-  const isRoleHasAccess = (rolesArray, targetRole) => {
-    if (!rolesArray) return true;
-    if (rolesArray.includes('ALL')) return true;
-    return rolesArray.includes(targetRole);
+  const handleAddPerson = () => {
+    const name = newPerson.adSoyad.trim();
+    if (!name) {
+      toast.error('Lütfen personel adını girin.');
+      return;
+    }
+    const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
+    if (personnel.some((p) => norm(p.adSoyad) === norm(name))) {
+      toast.error('Bu personel zaten listede var.');
+      return;
+    }
+    const nextList = [
+      ...personnel,
+      {
+        id: `bsusy-${Date.now()}`,
+        adSoyad: name,
+        unvan: newPerson.unvan.trim(),
+        birim: activeTargetUnit || 'Balıkçılık ve Su Ürünleri Şube Müdürlüğü',
+      },
+    ];
+    setPersonnel(nextList);
+    persistAll(nextList, permissions);
+    setNewPerson({ adSoyad: '', unvan: '' });
+    setShowAddRow(false);
+    toast.success(`${name} listeye eklendi.`);
   };
+
+  const handleDeletePerson = (person) => {
+    if (!window.confirm(`${person.adSoyad} yetki listesinden çıkarılsın mı?`)) return;
+    const nextList = personnel.filter((p) => p.adSoyad !== person.adSoyad);
+    const nextPerms = { ...permissions };
+    delete nextPerms[person.adSoyad];
+    setPersonnel(nextList);
+    setPermissions(nextPerms);
+    persistAll(nextList, nextPerms);
+    toast.success(`${person.adSoyad} listeden çıkarıldı.`);
+  };
+
+  const filteredPersonnel = personnel.filter((p) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLocaleLowerCase('tr-TR');
+    return (
+      String(p.adSoyad || '').toLocaleLowerCase('tr-TR').includes(q) ||
+      String(p.unvan || '').toLocaleLowerCase('tr-TR').includes(q) ||
+      String(p.birim || '').toLocaleLowerCase('tr-TR').includes(q)
+    );
+  });
 
   return (
-    <div className="module-container">
-      <div className="module-header glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div className="header-left">
-          <h2><Shield size={24} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '8px', color: '#1a73e8' }} /> Detaylı Yetki Matrisi</h2>
-          <p>Hangi makamın sol menüde hangi işlemlere ve cetvellere erişebileceğini detaylı olarak yapılandırın.</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1440px', margin: '0 auto' }}>
+      {/* Üst Başlık ve İşlem Butonları */}
+      <div style={{ background: 'white', borderRadius: '16px', padding: '20px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 6px rgba(0,0,0,0.04)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Shield size={20} />
+          </div>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>Detaylı Yetki Matrisi</h2>
+            <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
+              {activeTargetUnit
+                ? `Seçili Birim: ${selectedCity ? selectedCity + ' / ' : ''}${activeTargetUnit}`
+                : 'Yukarıdan İl → Birim (Şube/İlçe) → Şube Adı seçip "Personelleri Getir" diyebilirsiniz.'}
+            </div>
+          </div>
         </div>
-        <button className="primary-btn" onClick={handleSave} disabled={isSaving}>
-          <Save size={18} /> {isSaving ? 'Kaydediliyor...' : 'Matrisi Kaydet ve Uygula'}
-        </button>
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            onClick={handleFetchFromPgts}
+            disabled={isFetching}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '10px 16px', borderRadius: '10px', border: '1px solid #bfdbfe',
+              background: '#eff6ff', color: '#1d4ed8', fontWeight: '700',
+              fontSize: '13px', cursor: isFetching ? 'wait' : 'pointer'
+            }}
+          >
+            <Download size={15} /> {isFetching ? 'Getiriliyor...' : 'Personelleri Getir'}
+          </button>
+
+          <button
+            onClick={() => setShowAddRow(!showAddRow)}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '10px 16px', borderRadius: '10px', border: '1px solid #cbd5e1',
+              background: 'white', color: '#334155', fontWeight: '600',
+              fontSize: '13px', cursor: 'pointer'
+            }}
+          >
+            <UserPlus size={15} /> Personel Ekle
+          </button>
+
+          <button
+            onClick={handleSaveMatrix}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '10px 20px', borderRadius: '10px', border: 'none',
+              background: '#2563eb', color: 'white', fontWeight: '700',
+              fontSize: '13.5px', cursor: 'pointer', boxShadow: '0 2px 6px rgba(37,99,235,0.25)'
+            }}
+          >
+            <Save size={16} /> Matrisi Kaydet ve Uygula
+          </button>
+        </div>
       </div>
 
-      <div className="module-content glass-panel mt-4" style={{ overflowX: 'auto' }}>
-        <table className="data-table" style={{ minWidth: '1200px' }}>
-          <thead>
-            <tr>
-              <th style={{ width: '250px', background: '#f8f9fa' }}>Menü / İşlem</th>
-              {ALL_ROLES.map(role => (
-                <th key={role} style={{ textAlign: 'center', fontSize: '11px', padding: '12px 4px' }}>
-                  <div style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', height: '120px', margin: '0 auto' }}>
-                    {role}
-                  </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {sections.map(section => (
-              <React.Fragment key={section.id}>
-                {/* Section Row */}
-                <tr style={{ background: '#eef2ff' }}>
-                  <td style={{ fontWeight: 'bold', color: '#4f46e5' }}>{section.title} (Ana Başlık)</td>
-                  {ALL_ROLES.map(role => {
-                    const hasAccess = isRoleHasAccess(section.roles, role);
-                    const isSuperAdmin = role === 'Genel Koordinatör';
-                    return (
-                      <td key={role} style={{ textAlign: 'center' }}>
-                        <input 
-                          type="checkbox" 
-                          checked={hasAccess}
-                          disabled={isSuperAdmin}
-                          onChange={() => handleToggleRole(section.id, null, role)}
-                          style={{ width: '16px', height: '16px', cursor: isSuperAdmin ? 'not-allowed' : 'pointer', accentColor: '#4f46e5' }}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
+      {/* Elle Personel Ekleme Satırı */}
+      {showAddRow && (
+        <div style={{ background: 'white', borderRadius: '12px', padding: '16px 20px', border: '1px solid #bfdbfe', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text"
+            placeholder="Personel Adı Soyadı"
+            value={newPerson.adSoyad}
+            onChange={(e) => setNewPerson({ ...newPerson, adSoyad: e.target.value })}
+            style={{ flex: 1, minWidth: '200px', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+          />
+          <input
+            type="text"
+            placeholder="Ünvan (Örn: Su Ürünleri Mühendisi)"
+            value={newPerson.unvan}
+            onChange={(e) => setNewPerson({ ...newPerson, unvan: e.target.value })}
+            style={{ flex: 1, minWidth: '200px', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+          />
+          <button
+            onClick={handleAddPerson}
+            style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: '#059669', color: 'white', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
+          >
+            Ekle
+          </button>
+        </div>
+      )}
 
-                {/* Items Rows */}
-                {section.items.map(item => (
-                  <tr key={item.id}>
-                    <td style={{ paddingLeft: '30px' }}>
-                      {item.type === 'subtitle' ? <span style={{ fontWeight: 'bold', color: '#6b7280' }}>{item.title}</span> : item.label}
-                    </td>
-                    {ALL_ROLES.map(role => {
-                      const hasAccess = isRoleHasAccess(item.roles, role);
-                      const isSuperAdmin = role === 'Genel Koordinatör';
-                      return (
-                        <td key={role} style={{ textAlign: 'center' }}>
-                          <input 
-                            type="checkbox" 
-                            checked={hasAccess}
-                            disabled={isSuperAdmin}
-                            onChange={() => handleToggleRole(section.id, item.id, role)}
-                            style={{ width: '16px', height: '16px', cursor: isSuperAdmin ? 'not-allowed' : 'pointer' }}
+      {/* Matris Tablosu */}
+      <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+        <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', background: '#f8fafc' }}>
+          <div style={{ position: 'relative', width: '280px' }}>
+            <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+            <input
+              type="text"
+              placeholder="Personel ara..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={{ width: '100%', padding: '8px 12px 8px 34px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+            />
+          </div>
+          <span style={{ fontSize: '13px', fontWeight: '600', color: '#475569' }}>
+            Toplam {filteredPersonnel.length} Personel
+          </span>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #e2e8f0' }}>
+                <th style={{ textAlign: 'left', padding: '14px 16px', fontWeight: '700', color: '#1e293b', minWidth: '210px' }}>Personel</th>
+                {BSUSY_AREAS.map((area) => (
+                  <th
+                    key={area.key}
+                    style={{
+                      textAlign: 'center',
+                      padding: '12px 8px',
+                      fontWeight: '700',
+                      fontSize: '12px',
+                      color: area.key === 'tumu' ? '#1d4ed8' : '#334155',
+                      background: area.key === 'tumu' ? '#eff6ff' : 'transparent',
+                      minWidth: '82px'
+                    }}
+                  >
+                    {area.label}
+                  </th>
+                ))}
+                <th style={{ textAlign: 'center', padding: '12px 8px', width: '50px' }}>Sil</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPersonnel.length === 0 ? (
+                <tr>
+                  <td colSpan={BSUSY_AREAS.length + 2} style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
+                    Henüz personel listesi boş. Yukarıdan <strong>İl → Birim (Şube/İlçe) → Şube Adı</strong> seçip <strong>&quot;Personelleri Getir&quot;</strong> butonuna basın veya <strong>Personel Ekle</strong> ile ekleyin.
+                  </td>
+                </tr>
+              ) : (
+                filteredPersonnel.map((person, idx) => {
+                  const pPerms = permissions[person.adSoyad] || {};
+                  return (
+                    <tr key={person.id || `${person.adSoyad}-${idx}`} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px 16px' }}>
+                        <div style={{ fontWeight: '700', color: '#0f172a' }}>{person.adSoyad}</div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                          {[person.unvan, person.birim].filter(Boolean).join(' • ') || '-'}
+                        </div>
+                      </td>
+                      {BSUSY_AREAS.map((area) => (
+                        <td
+                          key={area.key}
+                          style={{
+                            textAlign: 'center',
+                            padding: '10px 8px',
+                            background: area.key === 'tumu' ? '#f8faff' : 'transparent'
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(pPerms[area.key])}
+                            onChange={() => handleToggleArea(person.adSoyad, area.key)}
+                            style={{ width: '17px', height: '17px', cursor: 'pointer', accentColor: area.key === 'tumu' ? '#1d4ed8' : '#2563eb' }}
                           />
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div style={{ marginTop: '16px', fontSize: '12px', color: '#6b7280' }}>
-        * Not: Genel Koordinatör, sistemin teknik yöneticisi olduğundan tüm menülere her zaman erişim hakkına sahiptir (Kilitli).<br/>
-        * Bir Ana Başlık için yetki kapatılırsa, içindeki alt menüler yetkili olsa bile o makama gösterilmeyebilir.
+                      ))}
+                      <td style={{ textAlign: 'center', padding: '10px 8px' }}>
+                        <button
+                          onClick={() => handleDeletePerson(person)}
+                          title="Listeden Çıkar"
+                          style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

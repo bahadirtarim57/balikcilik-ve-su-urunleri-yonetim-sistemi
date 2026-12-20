@@ -341,50 +341,23 @@ function App() {
 
   const hasAccess = (path) => {
     if (currentRole === 'Genel Koordinatör') return true;
-    if (path.startsWith('/formlar/')) return true;
+    if (path === '/') return true;
 
-    if (currentRole === 'Personel' && currentUser) {
-      const modulePermissions = JSON.parse(localStorage.getItem('modulePermissionsData') || '{}');
-      const pName = currentUser.originalName || currentUser.name || currentUser.adSoyad;
-      const perms = modulePermissions[pName] || {};
+    const areaPerms = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
+    const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
+    const perms = areaPerms[pName] || {};
+    if (perms.tumu) return true;
 
-      if (path.startsWith('/ruhsat')) return !!perms.ruhsat;
-      if (path.startsWith('/stok-tespiti')) return !!perms.stok;
-      if (path.startsWith('/tesis-yonetimi') || path.startsWith('/sunum-modu') || path.startsWith('/harita-radar')) return !!perms.yetistiricilik;
-      if (path.startsWith('/ihlaller-ozet') || path.startsWith('/mevzuat/') || path === '/ipc-kitapcik' || path === '/cezalar' || path === '/hesaplama' || path === '/kanun-maddeleri' || path === '/arsiv') return !!perms.ihlaller;
-    }
+    if (path === '/brifing') return !!perms.brifing;
+    if (path.startsWith('/ruhsat')) return !!perms.ruhsat;
+    if (path.startsWith('/stok-tespiti')) return !!perms.kaynak;
+    if (path.startsWith('/tesis-yonetimi') || path.startsWith('/sunum-modu') || path.startsWith('/harita-radar')) return !!perms.yetistiricilik;
+    if (path === '/raporlar' || path === '/arsiv') return !!perms.istatistik || !!perms.avcilik;
+    if (path === '/yeniden-degerlendirme') return !!perms.avcilik || !!perms.ayarlar;
+    if (path.startsWith('/mevzuat/') || path === '/ipc-kitapcik' || path.startsWith('/ihlaller-ozet') || path === '/cezalar' || path === '/hesaplama' || path === '/kanun-maddeleri' || path.startsWith('/formlar/') || path === '/form') return !!perms.avcilik;
+    if (path === '/ayarlar' || path === '/veri-yonetimi' || path === '/yetki-matrisi') return !!perms.ayarlar;
 
-    if (path.startsWith('/ruhsat') || path.startsWith('/stok-tespiti') || path.startsWith('/tesis-yonetimi') || path.startsWith('/sunum-modu') || path.startsWith('/harita-radar') || path.startsWith('/mevzuat/') || path === '/ipc-kitapcik') return true;
-
-    if (path === '/personel' || path === '/yeniden-degerlendirme') {
-      const modulePermissions = JSON.parse(localStorage.getItem('modulePermissionsData') || '{}');
-      const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
-      const perms = modulePermissions[pName] || {};
-      if (perms.ayarlar) return true;
-    }
-
-    if (path === '/ayarlar' || path === '/veri-yonetimi' || path === '/rol-atamalari' || path === '/yetki-matrisi') {
-      const modulePermissions = JSON.parse(localStorage.getItem('modulePermissionsData') || '{}');
-      const pName = currentUser?.originalName || currentUser?.name || currentUser?.adSoyad;
-      const perms = modulePermissions[pName] || {};
-
-      if (currentRole === 'Genel Koordinatör' || perms.ayarlar) {
-        if (path === '/veri-yonetimi' || path === '/rol-atamalari' || path === '/yetki-matrisi') {
-          if (currentRole !== 'Genel Koordinatör') return false;
-        }
-        return true;
-      }
-      return false;
-    }
-
-    let checkPath = path;
-    const allowed = savedPermissions[currentRole] || [];
-    
-    if (checkPath === '/form') {
-      return allowed.includes('/hesaplama');
-    }
-    
-    return allowed.includes(checkPath);
+    return false;
   };
 
   const ProtectedRoute = ({ path, children }) => {
@@ -661,7 +634,7 @@ function App() {
                 <Route path="/veri-yonetimi" element={<ProtectedRoute path="/veri-yonetimi"><DataManagement /></ProtectedRoute>} />
                 <Route path="/yeniden-degerlendirme" element={<ProtectedRoute path="/yeniden-degerlendirme"><RevaluationRate selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/rol-atamalari" element={<ProtectedRoute path="/rol-atamalari"><RoleAssignments selectedCity={selectedCity} selectedUnit={selectedUnit} selectedUnitType={selectedUnitType} selectedDistrict={selectedDistrict} currentRole={currentRole} /></ProtectedRoute>} />
-                <Route path="/yetki-matrisi" element={<ProtectedRoute path="/yetki-matrisi"><PermissionMatrix /></ProtectedRoute>} />
+                <Route path="/yetki-matrisi" element={<ProtectedRoute path="/yetki-matrisi"><PermissionMatrix selectedCity={selectedCity} selectedUnitType={selectedUnitType} selectedUnit={selectedUnit} selectedDistrict={selectedDistrict} /></ProtectedRoute>} />
                 <Route path="/stok-tespiti" element={<ProtectedRoute path="/stok-tespiti"><StokTespit /></ProtectedRoute>} />
                 <Route path="/tesis-yonetimi" element={<ProtectedRoute path="/tesis-yonetimi"><TesisYonetimi selectedCity={selectedCity} /></ProtectedRoute>} />
                 <Route path="/sunum-modu" element={<ProtectedRoute path="/sunum-modu"><SunumModu /></ProtectedRoute>} />

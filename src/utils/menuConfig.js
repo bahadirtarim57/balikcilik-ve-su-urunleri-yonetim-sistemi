@@ -42,7 +42,9 @@ export const defaultSections = [
     items: [
       { id: '/mevzuat/kanun', label: 'Kanun', iconName: 'Scale', link: '/mevzuat/kanun' },
       { id: '/mevzuat/yonetmelik', label: 'Yönetmelik', iconName: 'BookOpen', link: '/mevzuat/yonetmelik' },
-      { id: '/mevzuat/teblig', label: 'Tebliğ', iconName: 'FileText', link: '/mevzuat/teblig' }
+      { id: '/mevzuat/teblig', label: 'Tebliğ', iconName: 'FileText', link: '/mevzuat/teblig' },
+      { id: '/yeniden-degerlendirme', label: 'Yeniden Değerlendirme', iconName: 'TrendingUp', link: '/yeniden-degerlendirme' },
+      { id: '/ipc-kitapcik', label: 'İPC El Kitabı & Sunum', iconName: 'Presentation', link: '/ipc-kitapcik' }
     ]
   },
   {
@@ -50,7 +52,6 @@ export const defaultSections = [
     title: '1380 SAYILI YASA İHLALLERİ',
     items: [
       { id: '/ihlaller-ozet', label: 'İhlaller Özeti', iconName: 'PieChart', link: '/ihlaller-ozet' },
-      { id: '/ipc-kitapcik', label: 'İPC El Kitabı & Sunum', iconName: 'Presentation', link: '/ipc-kitapcik' },
       { id: '/kanun-maddeleri', label: 'Kanun Rehberi', iconName: 'BookOpen', link: '/kanun-maddeleri' },
       { id: '/hesaplama', label: 'İhlal Karşılığı İPC Hazırlama', iconName: 'Calculator', link: '/hesaplama' },
       { id: '/cezalar', label: 'İPC Cetveli', iconName: 'Fish', link: '/cezalar' },
@@ -67,11 +68,8 @@ export const defaultSections = [
     id: 'section-ayarlar',
     title: 'SİSTEM AYARLARI',
     items: [
-      { id: '/personel', label: 'Personel Listesi', iconName: 'Users', link: '/personel' },
       { id: '/ayarlar', label: 'Kurum Ayarları', iconName: 'Settings', link: '/ayarlar' },
       { id: '/veri-yonetimi', label: 'Veri Yönetimi', iconName: 'Database', link: '/veri-yonetimi' },
-      { id: '/yeniden-degerlendirme', label: 'Yeniden Değerlendirme', iconName: 'TrendingUp', link: '/yeniden-degerlendirme' },
-      { id: '/rol-atamalari', label: 'Sistem Yetki Yönetimi', iconName: 'UserCog', link: '/rol-atamalari' },
       { id: '/yetki-matrisi', label: 'Detaylı Yetki Matrisi', iconName: 'Shield', link: '/yetki-matrisi' }
     ]
   }

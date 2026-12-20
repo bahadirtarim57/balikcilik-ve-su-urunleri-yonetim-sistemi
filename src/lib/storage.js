@@ -31,6 +31,8 @@ const SYNCED_KEYS = [
   'mevzuat_teblig_amator',
   'mevzuat_meta',
   'mevzuat_by_year',
+  'bsusy_personnel_data',
+  'bsusy_area_permissions',
 ];
 
 // Supabase'den TÜM verileri çek ve localStorage'a yaz
@@ -139,4 +141,86 @@ export async function uploadLocalToSupabase() {
   }
   
   console.log(`✅  Kayıtlar Supabase'e yüklendi.`);
+}
+
+/**
+ * PGTS'nin ortak Supabase app_settings tablosundan SADECE seçili şubenin/ilçenin
+ * en güncel personel listesini salt-okunur olarak çeker.
+ */
+export async function fetchPgtsBranchPersonnel(targetUnitName) {
+  const result = [];
+  if (!targetUnitName) return result;
+
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const targetNorm = norm(targetUnitName);
+
+  try {
+    const { data: appData, error } = await supabase
+      .from('app_settings')
+      .select('setting_key, setting_value');
+
+    if (error || !appData) return result;
+
+    const map = {};
+    appData.forEach(({ setting_key, setting_value }) => {
+      map[setting_key] = setting_value;
+    });
+
+    const branchData = map.branchPersonnelData || {};
+    const editedData = map.editedPersonnelData || {};
+    const emailData = map.personnelEmailData || {};
+    const deletedList = Array.isArray(map.deletedPersonnelData) ? map.deletedPersonnelData : [];
+    const deletedSet = new Set(deletedList.map((d) => norm(typeof d === 'string' ? d : (d?.name || d?.adSoyad))));
+
+    // branchPersonnelData: { "Balıkçılık ve Su Ürünleri Şube Müdürlüğü": ["Ad Soyad", ...] }
+    let matchedKey = Object.keys(branchData).find((k) => norm(k) === targetNorm);
+    if (!matchedKey) {
+      const shortPrefix = targetNorm.split(' ')[0];
+      matchedKey = Object.keys(branchData).find((k) => norm(k).includes(targetNorm) || (shortPrefix.length > 3 && norm(k).includes(shortPrefix)));
+    }
+
+    const seen = new Set();
+
+    if (matchedKey && Array.isArray(branchData[matchedKey])) {
+      branchData[matchedKey].forEach((entry) => {
+        const name = typeof entry === 'string' ? entry.trim() : String(entry?.adSoyad || entry?.name || '').trim();
+        if (!name || deletedSet.has(norm(name)) || seen.has(norm(name))) return;
+        seen.add(norm(name));
+        const edited = editedData[name] || {};
+        result.push({
+          id: `bsusy-${norm(name).replace(/[^a-z0-9]/g, '')}-${Date.now()}`,
+          adSoyad: name,
+          unvan: edited.unvan || edited.title || (typeof entry === 'object' ? (entry.unvan || entry.title) : '') || '',
+          gorev: edited.gorev || edited.role || '',
+          birim: matchedKey,
+          email: emailData[name] || edited.email || '',
+          sicil: edited.sicil || '',
+        });
+      });
+    }
+
+    // editedPersonnelData içinde birimi bu şube olan ve branchData'da olmayanları da yakala
+    if (editedData && typeof editedData === 'object') {
+      Object.entries(editedData).forEach(([name, info]) => {
+        if (!info || typeof info !== 'object') return;
+        const b = norm(info.birim || info.unit || '');
+        if (!b || !(b === targetNorm || b.includes(targetNorm))) return;
+        if (deletedSet.has(norm(name)) || seen.has(norm(name))) return;
+        seen.add(norm(name));
+        result.push({
+          id: `bsusy-${norm(name).replace(/[^a-z0-9]/g, '')}-${Date.now()}`,
+          adSoyad: name.trim(),
+          unvan: info.unvan || info.title || '',
+          gorev: info.gorev || info.role || '',
+          birim: info.birim || info.unit || targetUnitName,
+          email: emailData[name] || info.email || '',
+          sicil: info.sicil || '',
+        });
+      });
+    }
+  } catch (err) {
+    console.warn('PGTS personel çekme hatası:', err);
+  }
+
+  return result;
 }
