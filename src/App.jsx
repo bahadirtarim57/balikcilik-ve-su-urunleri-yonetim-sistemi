@@ -466,19 +466,13 @@ function App() {
                       const val = e.target.value;
                       setSelectedUnitType(val);
                       setSelectedDistrict('');
-                      if (val === 'İl Dışı' || val === 'Emekli') {
-                        setSelectedUnit(val);
-                      } else {
-                        setSelectedUnit('');
-                      }
+                      setSelectedUnit('');
                     }}
                     disabled={isUnitLocked}
                   >
                     <option value="">Birim Seçiniz</option>
                     <option value="Şube">Şube</option>
                     <option value="İlçe">İlçe</option>
-                    <option value="İl Dışı">İl Dışı</option>
-                    <option value="Emekli">Emekli</option>
                   </select>
                 </div>
 
