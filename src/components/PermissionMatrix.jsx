@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Shield, Save, Download, UserPlus, Trash2, Search } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { setItem, fetchPgtsBranchPersonnel } from '../lib/storage';
+import { sortPersonnelByHierarchy } from '../utils/hierarchy';
 
 export const BSUSY_AREAS = [
   { key: 'tumu', label: 'Tümü' },
@@ -34,7 +35,7 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
     const loadData = () => {
       try {
         const savedP = JSON.parse(localStorage.getItem('bsusy_personnel_data') || '[]');
-        if (Array.isArray(savedP)) setPersonnel(savedP);
+        if (Array.isArray(savedP)) setPersonnel(sortPersonnelByHierarchy(savedP));
       } catch (e) {}
       try {
         const savedPerm = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
@@ -68,22 +69,23 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
       }
 
       const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
-      const merged = [...personnel];
-      let addedCount = 0;
+      const fetchedNormSet = new Set(fetched.map((fp) => norm(fp.adSoyad)));
 
-      fetched.forEach((fp) => {
-        const existingIdx = merged.findIndex((mp) => norm(mp.adSoyad) === norm(fp.adSoyad));
-        if (existingIdx >= 0) {
-          merged[existingIdx] = { ...merged[existingIdx], unvan: fp.unvan || merged[existingIdx].unvan, birim: fp.birim, email: fp.email || merged[existingIdx].email };
-        } else {
-          merged.push(fp);
-          addedCount++;
-        }
+      // Sadece kullanıcının elle eklediği (isManual) ve PGTS'de olmayan personelleri koru;
+      // ayrılmış veya silinmiş eski PGTS kayıtlarını temizle
+      const manualOnly = personnel.filter((mp) => mp.isManual && !fetchedNormSet.has(norm(mp.adSoyad)));
+      const nextList = sortPersonnelByHierarchy([...fetched, ...manualOnly]);
+
+      const activeNameSet = new Set(nextList.map((p) => p.adSoyad));
+      const nextPerms = {};
+      Object.entries(permissions).forEach(([k, v]) => {
+        if (activeNameSet.has(k)) nextPerms[k] = v;
       });
 
-      setPersonnel(merged);
-      persistAll(merged, permissions);
-      toast.success(`${fetched.length} personel getirildi (${addedCount} yeni eklendi).`, { id: tId });
+      setPersonnel(nextList);
+      setPermissions(nextPerms);
+      persistAll(nextList, nextPerms);
+      toast.success(`${fetched.length} aktif personel hiyerarşik sırayla getirildi.`, { id: tId });
     } catch (err) {
       toast.error('Personeller getirilirken hata oluştu: ' + err.message, { id: tId });
     } finally {
@@ -124,15 +126,21 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
       toast.error('Bu personel zaten listede var.');
       return;
     }
-    const nextList = [
+    const unvanVal = newPerson.unvan.trim();
+    const nextList = sortPersonnelByHierarchy([
       ...personnel,
       {
         id: `bsusy-${Date.now()}`,
         adSoyad: name,
-        unvan: newPerson.unvan.trim(),
+        name,
+        title: unvanVal,
+        profession: unvanVal,
+        unvan: unvanVal,
         birim: activeTargetUnit || 'Balıkçılık ve Su Ürünleri Şube Müdürlüğü',
+        unit: activeTargetUnit || 'Balıkçılık ve Su Ürünleri Şube Müdürlüğü',
+        isManual: true,
       },
-    ];
+    ]);
     setPersonnel(nextList);
     persistAll(nextList, permissions);
     setNewPerson({ adSoyad: '', unvan: '' });
@@ -151,7 +159,7 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
     toast.success(`${person.adSoyad} listeden çıkarıldı.`);
   };
 
-  const filteredPersonnel = personnel.filter((p) => {
+  const filteredPersonnel = sortPersonnelByHierarchy(personnel).filter((p) => {
     if (!searchTerm.trim()) return true;
     const q = searchTerm.toLocaleLowerCase('tr-TR');
     return (

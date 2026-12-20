@@ -5,6 +5,8 @@
  * Uygulama başlarken Supabase'den yükler.
  */
 import { supabase } from './supabase';
+import { sortPersonnelByHierarchy } from '../utils/hierarchy';
+import { PERSONELLER } from '../utils/excelData';
 
 const SHARED_APP_SETTINGS_KEYS = [
   'personnelHistoryData',
@@ -144,83 +146,170 @@ export async function uploadLocalToSupabase() {
 }
 
 /**
- * PGTS'nin ortak Supabase app_settings tablosundan SADECE seçili şubenin/ilçenin
- * en güncel personel listesini salt-okunur olarak çeker.
+ * PGTS'nin ortak Supabase app_settings tablosundan SADECE seçili şubede/ilçede
+ * AN İTİBARIYLA AKTİF olan personelleri çeker ve hiyerarşik olarak sıralar.
+ * Silinmiş (isDeleted) veya görevden ayrılmış / başka birime transfer olmuş kayıtlar elenir.
  */
 export async function fetchPgtsBranchPersonnel(targetUnitName) {
   const result = [];
   if (!targetUnitName) return result;
 
-  const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const norm = (s) => String(s || '').replace(/\u00a0/g, ' ').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
   const targetNorm = norm(targetUnitName);
+  const targetShort = targetNorm
+    .replace(' ilçe tarım ve orman müdürlüğü', '')
+    .replace(' ilçe tarım müdürlüğü', '')
+    .trim();
+
+  const matchesUnit = (unitStr) => {
+    const u = norm(unitStr);
+    if (!u) return false;
+    if (u === targetNorm || u.includes(targetNorm) || targetNorm.includes(u)) return true;
+    if (targetShort && targetShort.length >= 3 && u.includes(targetShort)) return true;
+    return false;
+  };
+
+  const parseDate = (dStr) => {
+    if (!dStr) return null;
+    const s = String(dStr).trim();
+    if (!s) return null;
+    if (s.includes('-')) {
+      const parts = s.split('-');
+      if (parts.length === 3) return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
+    if (s.includes('.')) {
+      const parts = s.split('.');
+      if (parts.length === 3) return new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+    }
+    return null;
+  };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const isActiveRecord = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    const start = parseDate(rec.baslangic);
+    const end = parseDate(rec.ayrilis);
+    if (start && start > today) return false;
+    if (end && end < today) return false;
+    return true;
+  };
 
   try {
     const { data: appData, error } = await supabase
       .from('app_settings')
-      .select('setting_key, setting_value');
+      .select('setting_key, setting_value')
+      .in('setting_key', [
+        'editedPersonnelData',
+        'personnelHistoryData',
+        'personnelEmailData',
+        'sicilNoMap',
+        'deletedPersonnelData',
+      ]);
 
     if (error || !appData) return result;
 
     const map = {};
     appData.forEach(({ setting_key, setting_value }) => {
-      map[setting_key] = setting_value;
+      let val = setting_value;
+      if (typeof val === 'string') {
+        try { val = JSON.parse(val); } catch (e) {}
+      }
+      map[setting_key] = val;
     });
 
-    const branchData = map.branchPersonnelData || {};
     const editedData = map.editedPersonnelData || {};
+    const historyData = map.personnelHistoryData || {};
     const emailData = map.personnelEmailData || {};
+    const sicilMap = map.sicilNoMap || {};
     const deletedList = Array.isArray(map.deletedPersonnelData) ? map.deletedPersonnelData : [];
     const deletedSet = new Set(deletedList.map((d) => norm(typeof d === 'string' ? d : (d?.name || d?.adSoyad))));
 
-    // branchPersonnelData: { "Balıkçılık ve Su Ürünleri Şube Müdürlüğü": ["Ad Soyad", ...] }
-    let matchedKey = Object.keys(branchData).find((k) => norm(k) === targetNorm);
-    if (!matchedKey) {
-      const shortPrefix = targetNorm.split(' ')[0];
-      matchedKey = Object.keys(branchData).find((k) => norm(k).includes(targetNorm) || (shortPrefix.length > 3 && norm(k).includes(shortPrefix)));
-    }
+    // Statik PERSONELLER tablosundan hızlı erişim haritası (sicil / unvan / meslek tamamlayıcı)
+    const staticMap = {};
+    (PERSONELLER || []).forEach((p) => {
+      if (p?.name) staticMap[norm(p.name)] = p;
+    });
 
-    const seen = new Set();
+    // Tüm aday isimleri topla: historyData + editedData + PERSONELLER
+    const candidateNames = new Map(); // normName -> displayName
+    const registerName = (n) => {
+      const clean = String(n || '').replace(/\u00a0/g, ' ').trim();
+      if (!clean) return;
+      const k = norm(clean);
+      if (!candidateNames.has(k)) candidateNames.set(k, clean);
+    };
 
-    if (matchedKey && Array.isArray(branchData[matchedKey])) {
-      branchData[matchedKey].forEach((entry) => {
-        const name = typeof entry === 'string' ? entry.trim() : String(entry?.adSoyad || entry?.name || '').trim();
-        if (!name || deletedSet.has(norm(name)) || seen.has(norm(name))) return;
-        seen.add(norm(name));
-        const edited = editedData[name] || {};
-        result.push({
-          id: `bsusy-${norm(name).replace(/[^a-z0-9]/g, '')}-${Date.now()}`,
-          adSoyad: name,
-          unvan: edited.unvan || edited.title || (typeof entry === 'object' ? (entry.unvan || entry.title) : '') || '',
-          gorev: edited.gorev || edited.role || '',
-          birim: matchedKey,
-          email: emailData[name] || edited.email || '',
-          sicil: edited.sicil || '',
-        });
+    Object.keys(historyData).forEach(registerName);
+    Object.keys(editedData).forEach(registerName);
+    (PERSONELLER || []).forEach((p) => registerName(p?.name));
+
+    const findObjByName = (obj, name) => {
+      if (!obj || typeof obj !== 'object') return undefined;
+      if (obj[name] !== undefined) return obj[name];
+      const nKey = norm(name);
+      const foundKey = Object.keys(obj).find((k) => norm(k) === nKey);
+      return foundKey !== undefined ? obj[foundKey] : undefined;
+    };
+
+    candidateNames.forEach((displayName, normName) => {
+      if (deletedSet.has(normName)) return;
+
+      const edited = findObjByName(editedData, displayName) || {};
+      if (edited.isDeleted === true) return;
+
+      const baseP = staticMap[normName] || {};
+      const hist = findObjByName(historyData, displayName);
+
+      let activeInTarget = false;
+      let matchedUnitName = targetUnitName;
+
+      if (Array.isArray(hist)) {
+        // Geçmiş dizisi varsa sadece an itibarıyla aktif olan kayıt kontrol edilir
+        if (hist.length === 0) return;
+        const activeEntry = hist.find((h) => matchesUnit(h?.unit) && isActiveRecord(h));
+        if (activeEntry) {
+          activeInTarget = true;
+          matchedUnitName = activeEntry.unit || targetUnitName;
+        }
+      } else {
+        // Geçmiş dizisi yoksa edited veya statik birim kontrol edilir
+        const fallbackUnit = edited.unit || edited.birim || baseP.unit || '';
+        if (matchesUnit(fallbackUnit)) {
+          const end = parseDate(edited.ayrilis);
+          if (!end || end >= today) {
+            activeInTarget = true;
+            matchedUnitName = fallbackUnit || targetUnitName;
+          }
+        }
+      }
+
+      if (!activeInTarget) return;
+
+      const finalName = String(edited.name || displayName).replace(/\u00a0/g, ' ').trim();
+      const title = edited.title || edited.gorev || baseP.title || '';
+      const profession = edited.profession || edited.unvan || baseP.profession || '';
+      const sicil = edited.sicilNo || edited.sicil || edited.contact || findObjByName(sicilMap, displayName) || baseP.contact || '';
+      const emailObj = findObjByName(emailData, displayName);
+      const email = (typeof emailObj === 'string' ? emailObj : emailObj?.email) || edited.email || '';
+
+      result.push({
+        id: `bsusy-${normName.replace(/[^a-z0-9]/g, '')}`,
+        adSoyad: finalName,
+        name: finalName,
+        title,
+        profession,
+        unvan: title ? (profession ? `${title} • ${profession}` : title) : profession,
+        birim: matchedUnitName,
+        unit: matchedUnitName,
+        sicil,
+        email,
       });
-    }
-
-    // editedPersonnelData içinde birimi bu şube olan ve branchData'da olmayanları da yakala
-    if (editedData && typeof editedData === 'object') {
-      Object.entries(editedData).forEach(([name, info]) => {
-        if (!info || typeof info !== 'object') return;
-        const b = norm(info.birim || info.unit || '');
-        if (!b || !(b === targetNorm || b.includes(targetNorm))) return;
-        if (deletedSet.has(norm(name)) || seen.has(norm(name))) return;
-        seen.add(norm(name));
-        result.push({
-          id: `bsusy-${norm(name).replace(/[^a-z0-9]/g, '')}-${Date.now()}`,
-          adSoyad: name.trim(),
-          unvan: info.unvan || info.title || '',
-          gorev: info.gorev || info.role || '',
-          birim: info.birim || info.unit || targetUnitName,
-          email: emailData[name] || info.email || '',
-          sicil: info.sicil || '',
-        });
-      });
-    }
+    });
   } catch (err) {
     console.warn('PGTS personel çekme hatası:', err);
   }
 
-  return result;
+  return sortPersonnelByHierarchy(result);
 }
