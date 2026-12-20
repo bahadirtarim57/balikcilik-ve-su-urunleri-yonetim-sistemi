@@ -60,25 +60,21 @@ const GenelDashboard = ({ data: cezalarData }) => {
     } catch(e) {}
 
     const selectedUnit = localStorage.getItem('app-selectedUnit') || '';
-    
-    let allPersonnel = [...(PERSONELLER || [])];
-    try {
-        const lp = JSON.parse(localStorage.getItem('personnel_data') || '[]');
-        allPersonnel = [...allPersonnel, ...lp];
-    } catch(e) {}
-    
-    const uniquePersonnelMap = new Map();
-    allPersonnel.forEach(p => {
-       const key = p.sicil || p.adSoyad || p.name;
-       if(key) uniquePersonnelMap.set(key, p);
-    });
-    const uniquePersonnel = Array.from(uniquePersonnelMap.values());
-
     let personelCount = 0;
-    if (selectedUnit && selectedUnit !== 'Tüm Birimler' && selectedUnit !== 'Tüm İlçeler' && selectedUnit !== 'Birim Seçilmedi') {
-       personelCount = uniquePersonnel.filter(p => (p.birim || p.unit || '') === selectedUnit).length;
-    } else {
-       personelCount = uniquePersonnel.length;
+    try {
+      const bsusyP = JSON.parse(localStorage.getItem('bsusy_personnel_data') || '[]');
+      if (Array.isArray(bsusyP) && bsusyP.length > 0) {
+        personelCount = bsusyP.length;
+      }
+    } catch (e) {}
+
+    if (personelCount === 0) {
+      let allPersonnel = [...(PERSONELLER || [])];
+      if (selectedUnit && selectedUnit !== 'Tüm Birimler' && selectedUnit !== 'Tüm İlçeler' && selectedUnit !== 'Birim Seçilmedi') {
+        personelCount = allPersonnel.filter(p => (p.birim || p.unit || '') === selectedUnit).length;
+      } else {
+        personelCount = allPersonnel.length;
+      }
     }
 
     return {
@@ -119,30 +115,24 @@ const GenelDashboard = ({ data: cezalarData }) => {
 
   const moduleSections = defaultSections.filter(sec => {
     if (sec.id === 'section-genel') return false;
-    
     if (currentRole === 'Genel Koordinatör') return true;
 
-    // Check specific modulePermissions for Everyone except Genel Koordinatör
     let appUser = null;
     try { appUser = JSON.parse(localStorage.getItem('appUser')); } catch(e) {}
-    
-    const modulePermissions = JSON.parse(localStorage.getItem('modulePermissionsData') || '{}');
-    const pName = appUser?.originalName || appUser?.name || appUser?.adSoyad;
-    const perms = modulePermissions[pName] || {};
 
+    const areaPerms = JSON.parse(localStorage.getItem('bsusy_area_permissions') || '{}');
+    const pName = appUser?.originalName || appUser?.name || appUser?.adSoyad;
+    const perms = areaPerms[pName] || {};
+
+    if (perms.tumu) return true;
     if (sec.id === 'section-ruhsat') return !!perms.ruhsat;
-    if (sec.id === 'section-stok') return !!perms.stok;
+    if (sec.id === 'section-stok') return !!perms.kaynak;
     if (sec.id === 'section-tesis') return !!perms.yetistiricilik;
-    if (sec.id === 'section-ipc') return !!perms.ihlaller;
-    
-    // section-ayarlar is based on role and perms
-    if (sec.id === 'section-ayarlar') {
-       if (perms.ayarlar) return true;
-       if (currentRole === 'Personel') return false;
-       return true; 
-    }
-    
-    return true; 
+    if (sec.id === 'section-mevzuat') return !!perms.mevzuat;
+    if (sec.id === 'section-ipc') return !!perms.avcilik || !!perms.istatistik;
+    if (sec.id === 'section-ayarlar') return !!perms.ayarlar;
+
+    return false;
   });
 
 
