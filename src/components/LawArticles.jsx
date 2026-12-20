@@ -132,10 +132,34 @@ const LawArticles = ({ data }) => {
     }
   };
 
+  const matchesArticle = (rawRef, targetMadde) => {
+    if (!rawRef || !targetMadde) return false;
+    const refStr = String(rawRef).trim();
+    const target = String(targetMadde).trim();
+    if (refStr === target) return true;
+    const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(^|[^\\d])${escaped}(?=[/\\-\\s,;&]|$)`, 'i');
+    return regex.test(refStr);
+  };
+
+  const formatCezaTutar = (val) => {
+    if (!val) return 'Değişken';
+    const num = Number(String(val).replace(/\./g, '').trim());
+    if (!isNaN(num) && num > 0) return `${num.toLocaleString('tr-TR')} ₺`;
+    return `${val} ₺`;
+  };
+
+  const formatMadde36 = (bent) => {
+    if (!bent || String(bent).trim() === '-') return '-';
+    const b = String(bent).trim();
+    if (b.toLowerCase().includes('36')) return b;
+    return `Madde 36/${b}`;
+  };
+
   const relatedPenalties = selectedMadde ? data.filter(c => {
-    if (activeTab === 'kanun') return String(c.kanun_maddesi) === selectedMadde.madde;
-    if (activeTab === 'yonetmelik') return String(c.yonetmelik) === selectedMadde.madde;
-    return String(c.teblig) === selectedMadde.madde;
+    if (activeTab === 'kanun') return matchesArticle(c.kanun_maddesi, selectedMadde.madde);
+    if (activeTab === 'yonetmelik') return matchesArticle(c.yonetmelik, selectedMadde.madde);
+    return matchesArticle(c.teblig, selectedMadde.madde);
   }) : [];
 
   return (
@@ -242,14 +266,14 @@ const LawArticles = ({ data }) => {
                       <div style={{ fontWeight: 'bold', color: '#92400e', marginBottom: '8px' }}>{ceza.ihlal_nedeni}</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: '#b45309', marginTop: '8px' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px' }}>
-                          <div><strong>Ceza Miktarı:</strong> {ceza.para_cezasi_tl ? `${ceza.para_cezasi_tl} ₺` : 'Değişken'}</div>
+                          <div><strong>Ceza Miktarı:</strong> {formatCezaTutar(ceza.para_cezasi_tl)}</div>
                           <div><strong>El Koyma:</strong> {ceza.el_koyma_urun === 'Evet' || ceza.el_koyma_vasita === 'Evet' ? 'Var' : 'Yok'}</div>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '8px 12px', background: '#fef3c7', borderRadius: '6px', border: '1px dashed #fcd34d' }}>
                           {ceza.kanun_maddesi && <><div><strong>İlgili Kanun:</strong> Madde {ceza.kanun_maddesi}</div> <span style={{ color: '#d97706' }}>|</span></>}
-                          {ceza.yonetmelik && <><div><strong>İlgili Yönetmelik:</strong> Madde {ceza.yonetmelik}</div> <span style={{ color: '#d97706' }}>|</span></>}
-                          {ceza.teblig && <><div><strong>İlgili Tebliğ:</strong> Madde {ceza.teblig}</div> <span style={{ color: '#d97706' }}>|</span></>}
-                          <div><strong>İlgili Bent:</strong> {ceza.madde_36_bendi || '-'}</div>
+                          {ceza.yonetmelik && ceza.yonetmelik !== '-' && <><div><strong>İlgili Yönetmelik:</strong> Madde {ceza.yonetmelik}</div> <span style={{ color: '#d97706' }}>|</span></>}
+                          {ceza.teblig && ceza.teblig !== '-' && <><div><strong>İlgili Tebliğ:</strong> Madde {ceza.teblig}</div> <span style={{ color: '#d97706' }}>|</span></>}
+                          <div><strong>Ceza Maddesi:</strong> {formatMadde36(ceza.madde_36_bendi)}</div>
                         </div>
                       </div>
                     </div>
