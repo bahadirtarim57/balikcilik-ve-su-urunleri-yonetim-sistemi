@@ -18,10 +18,10 @@ META_JSON = os.path.join(DOCS_DIR, "meta.json")
 ARSIV_DIR = os.path.join(DOCS_DIR, "arsiv")
 BACKUP_DIR = os.path.join(BASE_DIR, "Yedekler", "YDO_Son_Yedek")
 
-PPTX_FILE = os.path.join(DOCS_DIR, "Sinop_2027_IPC_El_Kitabi_Sunum.pptx")
-PPTX_PDF_FILE = os.path.join(DOCS_DIR, "Sinop_2027_IPC_El_Kitabi_Sunum.pdf")
-PDF_A6_FILE = os.path.join(DOCS_DIR, "2027_IPC_Cep_El_Kitabi_A6_Dijital.pdf")
-PDF_A5_FILE = os.path.join(DOCS_DIR, "2027_IPC_Cep_El_Kitabi_A5_Baski.pdf")
+PPTX_FILE = os.path.join(DOCS_DIR, "IPC_El_Kitabi_Sunumu.pptx")
+PPTX_PDF_FILE = os.path.join(DOCS_DIR, "IPC_El_Kitabi_Sunumu.pdf")
+PDF_A6_FILE = os.path.join(DOCS_DIR, "IPC_El_Kitabi.pdf")
+PDF_A5_FILE = os.path.join(DOCS_DIR, "IPC_Kitapcigi.pdf")
 
 TL_PATTERN = re.compile(r"\b(\d{1,3}(?:\.\d{3})+|\d{3,})(\s*)(TL|₺)")
 
@@ -94,10 +94,10 @@ def rollback_backup():
     mapping = {
         "excel_cezalar.json": EXCEL_JSON,
         "meta.json": META_JSON,
-        "Sinop_2027_IPC_El_Kitabi_Sunum.pptx": PPTX_FILE,
-        "Sinop_2027_IPC_El_Kitabi_Sunum.pdf": PPTX_PDF_FILE,
-        "2027_IPC_Cep_El_Kitabi_A6_Dijital.pdf": PDF_A6_FILE,
-        "2027_IPC_Cep_El_Kitabi_A5_Baski.pdf": PDF_A5_FILE,
+        "IPC_El_Kitabi_Sunumu.pptx": PPTX_FILE,
+        "IPC_El_Kitabi_Sunumu.pdf": PPTX_PDF_FILE,
+        "IPC_El_Kitabi.pdf": PDF_A6_FILE,
+        "IPC_Kitapcigi.pdf": PDF_A5_FILE,
     }
     for fname, dest in mapping.items():
         src = os.path.join(BACKUP_DIR, fname)
@@ -323,6 +323,15 @@ def update_pptx(multiplier: Decimal, old_year: int, new_year: int):
             timeout=45,
         )
         pdf_refreshed = res.returncode == 0
+        if pdf_refreshed and os.path.exists(PPTX_PDF_FILE):
+            pdoc = fitz.open(PPTX_PDF_FILE)
+            pm = dict(pdoc.metadata or {})
+            pm["title"] = f"{new_year} İPC El Kitabı Sunumu"
+            pdoc.set_metadata(pm)
+            ptmp = PPTX_PDF_FILE + ".tmp.pdf"
+            pdoc.save(ptmp, garbage=2, deflate=True)
+            pdoc.close()
+            shutil.move(ptmp, PPTX_PDF_FILE)
     except Exception:
         pdf_refreshed = False
 
@@ -362,13 +371,16 @@ def update_pdf(pdf_path: str, multiplier: Decimal, old_year: int, new_year: int)
     total_changes = 0
 
     # PDF dahili başlık (metadata title) güncelle
-    if old_year and new_year and old_year != new_year:
+    if new_year:
         meta_info = dict(doc.metadata or {})
-        if meta_info.get("title"):
-            new_title = re.sub(rf"\b{old_year}\b", str(new_year), meta_info["title"])
-            if new_title != meta_info["title"]:
-                meta_info["title"] = new_title
-                doc.set_metadata(meta_info)
+        base_name = os.path.basename(pdf_path)
+        if base_name == "IPC_El_Kitabi.pdf":
+            meta_info["title"] = f"{new_year} İPC El Kitabı"
+        elif base_name == "IPC_Kitapcigi.pdf":
+            meta_info["title"] = f"{new_year} İPC Kitapçığı"
+        elif base_name == "IPC_El_Kitabi_Sunumu.pdf":
+            meta_info["title"] = f"{new_year} İPC El Kitabı Sunumu"
+        doc.set_metadata(meta_info)
 
     arial_reg = r"C:\Windows\Fonts\arial.ttf"
     arial_bold = r"C:\Windows\Fonts\arialbd.ttf"
