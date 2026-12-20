@@ -261,7 +261,13 @@ export default defineConfig({
     apiPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { maximumFileSizeToCacheInBytes: 6000000 },
+      workbox: {
+        maximumFileSizeToCacheInBytes: 6000000,
+        navigateFallbackDenylist: [/^\/dokumanlar\//, /\.pdf$/i, /\.pptx$/i, /\.json$/i],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true
+      },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
         name: 'BSÜSY - Balıkçılık Yönetim Sistemi',
