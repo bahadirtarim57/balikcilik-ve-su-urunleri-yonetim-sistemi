@@ -55,6 +55,22 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
     window.dispatchEvent(new Event('permissionsUpdated'));
   };
 
+  const normStr = (s) => String(s || '').replace(/\u00a0/g, ' ').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+
+  const belongsToActiveUnit = (p) => {
+    if (!activeTargetUnit) return false;
+    const targetNorm = normStr(activeTargetUnit);
+    const targetShort = targetNorm
+      .replace(' ilçe tarım ve orman müdürlüğü', '')
+      .replace(' ilçe tarım müdürlüğü', '')
+      .trim();
+    const u = normStr(p?.birim || p?.unit || '');
+    if (!u) return false;
+    if (u === targetNorm || u.includes(targetNorm) || targetNorm.includes(u)) return true;
+    if (selectedUnitType === 'İlçe' && targetShort.length >= 3 && u.includes(targetShort)) return true;
+    return false;
+  };
+
   const handleFetchFromPgts = async () => {
     if (!activeTargetUnit) {
       toast.error('Lütfen önce üst bardan Birim (Şube/İlçe) ve Şube/İlçe Adını seçin.');
@@ -70,13 +86,14 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
         return;
       }
 
-      const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
-      const fetchedNormSet = new Set(fetched.map((fp) => norm(fp.adSoyad)));
+      const fetchedNormSet = new Set(fetched.map((fp) => normStr(fp.adSoyad)));
 
-      // Sadece kullanıcının elle eklediği (isManual) ve PGTS'de olmayan personelleri koru;
-      // ayrılmış veya silinmiş eski PGTS kayıtlarını temizle
-      const manualOnly = personnel.filter((mp) => mp.isManual && !fetchedNormSet.has(norm(mp.adSoyad)));
-      const nextList = sortPersonnelByHierarchy([...fetched, ...manualOnly]);
+      // Diğer birimlerin kayıtlı personellerini koru; sadece seçili birimi yenile
+      const otherUnitsPersonnel = personnel.filter((mp) => !belongsToActiveUnit(mp));
+      const currentUnitManual = personnel.filter(
+        (mp) => belongsToActiveUnit(mp) && mp.isManual && !fetchedNormSet.has(normStr(mp.adSoyad))
+      );
+      const nextList = sortPersonnelByHierarchy([...otherUnitsPersonnel, ...fetched, ...currentUnitManual]);
 
       const activeNameSet = new Set(nextList.map((p) => p.adSoyad));
       const nextPerms = {};
@@ -87,7 +104,7 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
       setPersonnel(nextList);
       setPermissions(nextPerms);
       persistAll(nextList, nextPerms);
-      toast.success(`${fetched.length} aktif personel hiyerarşik sırayla getirildi.`, { id: tId });
+      toast.success(`${activeTargetUnit}: ${fetched.length} aktif personel hiyerarşik sırayla getirildi.`, { id: tId });
     } catch (err) {
       toast.error('Personeller getirilirken hata oluştu: ' + err.message, { id: tId });
     } finally {
@@ -118,14 +135,17 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
   };
 
   const handleAddPerson = () => {
+    if (!activeTargetUnit) {
+      toast.error('Lütfen önce üst bardan Birim (Şube/İlçe) ve Şube/İlçe Adını seçin.');
+      return;
+    }
     const name = newPerson.adSoyad.trim();
     if (!name) {
       toast.error('Lütfen personel adını girin.');
       return;
     }
-    const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
-    if (personnel.some((p) => norm(p.adSoyad) === norm(name))) {
-      toast.error('Bu personel zaten listede var.');
+    if (personnel.some((p) => normStr(p.adSoyad) === normStr(name) && belongsToActiveUnit(p))) {
+      toast.error('Bu personel bu birimde zaten listede var.');
       return;
     }
     const unvanVal = newPerson.unvan.trim();
@@ -138,8 +158,8 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
         title: unvanVal,
         profession: unvanVal,
         unvan: unvanVal,
-        birim: activeTargetUnit || 'Balıkçılık ve Su Ürünleri Şube Müdürlüğü',
-        unit: activeTargetUnit || 'Balıkçılık ve Su Ürünleri Şube Müdürlüğü',
+        birim: activeTargetUnit,
+        unit: activeTargetUnit,
         isManual: true,
       },
     ]);
@@ -161,7 +181,9 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
     toast.success(`${person.adSoyad} listeden çıkarıldı.`);
   };
 
-  const filteredPersonnel = sortPersonnelByHierarchy(personnel).filter((p) => {
+  const unitPersonnel = activeTargetUnit ? personnel.filter(belongsToActiveUnit) : [];
+
+  const filteredPersonnel = sortPersonnelByHierarchy(unitPersonnel).filter((p) => {
     if (!searchTerm.trim()) return true;
     const q = searchTerm.toLocaleLowerCase('tr-TR');
     return (
@@ -301,7 +323,13 @@ export default function PermissionMatrix({ selectedCity, selectedUnitType, selec
               {filteredPersonnel.length === 0 ? (
                 <tr>
                   <td colSpan={BSUSY_AREAS.length + 2} style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
-                    Henüz personel listesi boş. Yukarıdan <strong>İl → Birim (Şube/İlçe) → Şube Adı</strong> seçip <strong>&quot;Personelleri Getir&quot;</strong> butonuna basın veya <strong>Personel Ekle</strong> ile ekleyin.
+                    {!activeTargetUnit ? (
+                      <>Lütfen üst bardan <strong>İl → Birim (Şube/İlçe) → Şube/İlçe Adı</strong> seçin.</>
+                    ) : unitPersonnel.length === 0 ? (
+                      <><strong>{activeTargetUnit}</strong> için henüz personel çekilmemiş. Yukarıdaki <strong>&quot;Personelleri Getir&quot;</strong> butonuna basın veya <strong>Personel Ekle</strong> ile ekleyin.</>
+                    ) : (
+                      <>Aramanızla eşleşen personel bulunamadı.</>
+                    )}
                   </td>
                 </tr>
               ) : (
