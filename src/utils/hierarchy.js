@@ -32,18 +32,22 @@ export const getHierarchyScore = (title, profession) => {
   }
   if (t.includes('BİRİM SORUMLUSU')) return 300;
 
-  // 2. Mesleki Hiyerarşi (Professional)
-  if (combined.includes('MÜHENDİS') || combined.includes('VETERİNER') || combined.includes('AVUKAT') || combined.includes('İNSPEKTÖR') || combined.includes('BIYOLOG') || combined.includes('BİYOLOG')) return 200;
+  // 2. Mesleki Hiyerarşi (PGTS ile birebir uyumlu)
+  if (combined.includes('MÜHENDİS')) return 220;
+
+  if (combined.includes('VETERİNER')) return 200;
+
+  if (combined.includes('AVUKAT') || combined.includes('İNSPEKTÖR') || combined.includes('BIYOLOG') || combined.includes('BİYOLOG')) return 190;
   
   if (combined.includes('ŞEF') || combined.includes('SAYMAN') || combined.includes('SİVİL SAVUNMA')) return 150;
   
   if (combined.includes('TEKNİKER')) return 100;
   
   if (combined.includes('TEKNİSYEN')) return 50;
-  
-  if (combined.includes('KAPTAN') || combined.includes('GEMİ ADAMI')) return 40;
 
-  if (combined.includes('MEMUR') || combined.includes('VHKİ') || combined.includes('BİLG.İŞLETMENİ') || combined.includes('BÜRO PERSONELİ')) return 30;
+  if (combined.includes('MEMUR') || combined.includes('VHKİ') || combined.includes('BİLG.İŞLETMENİ') || combined.includes('BÜRO PERSONELİ')) return 40;
+  
+  if (combined.includes('KAPTAN') || combined.includes('GEMİ ADAMI')) return 30;
   
   if (combined.includes('İŞÇİ') || combined.includes('HİZMETLİ') || combined.includes('ŞOFÖR') || combined.includes('KOR. GÜV.') || combined.includes('BEKÇİ') || combined.includes('DESTEK PERSONELİ')) return 10;
   
@@ -66,6 +70,16 @@ export const parseSicilYear = (sicil) => {
     return year;
   }
   return 9999;
+};
+
+export const parseSicilSeq = (sicil) => {
+  if (!sicil) return 999999;
+  const str = String(sicil).trim();
+  const match = str.match(/^\d{2,4}[-/\s]+(\d+)/);
+  if (match) {
+    return parseInt(match[1], 10);
+  }
+  return 999999;
 };
 
 export const sortPersonnelByHierarchy = (personnelList) => {
@@ -95,11 +109,18 @@ export const sortPersonnelByHierarchy = (personnelList) => {
       return scoreB - scoreA; 
     }
     
-    // 3. Kıdem (Sicil Yılı)
-    const yearA = parseSicilYear(a.sicil || a["SİCİL NO"]);
-    const yearB = parseSicilYear(b.sicil || b["SİCİL NO"]);
+    // 3. Kıdem (Sicil Yılı ve Sicil Sıra No)
+    const sicilA = a.sicil || a["SİCİL NO"] || a.contact;
+    const sicilB = b.sicil || b["SİCİL NO"] || b.contact;
+    const yearA = parseSicilYear(sicilA);
+    const yearB = parseSicilYear(sicilB);
     if (yearA !== yearB) {
       return yearA - yearB; 
+    }
+    const seqA = parseSicilSeq(sicilA);
+    const seqB = parseSicilSeq(sicilB);
+    if (seqA !== seqB) {
+      return seqA - seqB;
     }
 
     // 4. Alfabetik (Ad Soyad)
