@@ -13,6 +13,7 @@ export const BSUSY_AREAS = [
   { key: 'barinak', label: 'Barınak' },
   { key: 'istatistik', label: 'İstatistik & Arşiv' },
   { key: 'brifing', label: 'Brifing' },
+  { key: 'el_kitabi', label: 'İPC El Kitabı' },
   { key: 'mevzuat', label: '1380 Mevzuat' },
   { key: 'ayarlar', label: 'Sistem Ayarları' },
 ];

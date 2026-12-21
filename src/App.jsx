@@ -354,6 +354,7 @@ function App() {
     if (perms.yetistiricilik) return '/tesis-yonetimi';
     if (perms.avcilik) return '/ihlaller-ozet';
     if (perms.istatistik) return '/raporlar';
+    if (perms.el_kitabi) return '/ipc-kitapcik';
     if (perms.mevzuat) return '/mevzuat/kanun';
     if (perms.brifing) return '/brifing';
     if (perms.ayarlar) return '/yetki-matrisi';
@@ -372,7 +373,8 @@ function App() {
     if (path.startsWith('/stok-tespiti')) return !!perms.kaynak;
     if (path.startsWith('/tesis-yonetimi') || path.startsWith('/sunum-modu') || path.startsWith('/harita-radar')) return !!perms.yetistiricilik;
     if (path === '/raporlar' || path === '/arsiv') return !!perms.istatistik || !!perms.avcilik;
-    if (path.startsWith('/mevzuat/') || path === '/yeniden-degerlendirme' || path === '/ipc-kitapcik') return !!perms.mevzuat;
+    if (path === '/ipc-kitapcik') return !!perms.mevzuat || !!perms.el_kitabi;
+    if (path.startsWith('/mevzuat/') || path === '/yeniden-degerlendirme') return !!perms.mevzuat;
     if (path.startsWith('/ihlaller-ozet') || path === '/cezalar' || path === '/hesaplama' || path === '/kanun-maddeleri' || path.startsWith('/formlar/') || path === '/form') return !!perms.avcilik;
     if (path === '/ayarlar' || path === '/veri-yonetimi' || path === '/yetki-matrisi') return !!perms.ayarlar;
 
@@ -638,7 +640,7 @@ function App() {
                 <Route path="/arsiv" element={<ProtectedRoute path="/arsiv"><Archive selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
                 <Route path="/raporlar" element={<ProtectedRoute path="/raporlar"><Reports selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
                 <Route path="/kanun-maddeleri" element={<ProtectedRoute path="/kanun-maddeleri"><LawArticles data={cezalarData} selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
-                <Route path="/ipc-kitapcik" element={<ProtectedRoute path="/ipc-kitapcik"><IpcKitapcikSunum selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} /></ProtectedRoute>} />
+                <Route path="/ipc-kitapcik" element={<ProtectedRoute path="/ipc-kitapcik"><IpcKitapcikSunum selectedWorkYear={selectedWorkYear} activeSystemYear={activeSystemYear} canViewAllDocs={currentRole === 'Genel Koordinatör' || !!getCurrentAreaPerms().tumu || !!getCurrentAreaPerms().mevzuat} /></ProtectedRoute>} />
                 <Route path="/mevzuat/kanun" element={<ProtectedRoute path="/mevzuat/kanun"><MevzuatYukle category="kanun" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/mevzuat/yonetmelik" element={<ProtectedRoute path="/mevzuat/yonetmelik"><MevzuatYukle category="yonetmelik" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />
                 <Route path="/mevzuat/teblig" element={<ProtectedRoute path="/mevzuat/teblig"><MevzuatYukle category="teblig" selectedWorkYear={selectedWorkYear} /></ProtectedRoute>} />

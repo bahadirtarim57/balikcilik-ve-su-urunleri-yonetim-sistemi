@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { BookOpen, FileText, Presentation, Download, ExternalLink, Eye, Printer, RefreshCw } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
+const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs = true }) => {
   const [docMeta, setDocMeta] = useState({ activeYear: 2026, year: 2026, docsYear: 2026, updatedAt: null });
   const [selectedId, setSelectedId] = useState('el-kitabi');
   const [pptxPdfAvailable, setPptxPdfAvailable] = useState(false);
@@ -31,7 +31,7 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
   const versionTag = docMeta.updatedAt ? `?v=${encodeURIComponent(docMeta.updatedAt)}` : '';
   const activeYear = selectedWorkYear || docMeta.docsYear || docMeta.year || 2026;
 
-  const documents = useMemo(() => [
+  const allDocuments = useMemo(() => [
     {
       id: 'el-kitabi',
       title: `${activeYear} İPC El Kitabı`,
@@ -64,6 +64,11 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
       isPresentation: true,
     },
   ], [activeYear, basePath, versionTag]);
+
+  const documents = useMemo(
+    () => (canViewAllDocs ? allDocuments : allDocuments.filter((d) => d.id === 'el-kitabi')),
+    [allDocuments, canViewAllDocs]
+  );
 
   const selectedDoc = documents.find((d) => d.id === selectedId) || documents[0];
   const canPreviewSelected = !selectedDoc.isPresentation || pptxPdfAvailable;
@@ -102,10 +107,12 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
           <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <BookOpen size={20} />
           </div>
-          <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>{activeYear} İPC El Kitabı ve Sunum</h2>
+          <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>
+            {canViewAllDocs ? `${activeYear} İPC El Kitabı ve Sunum` : `${activeYear} İPC El Kitabı`}
+          </h2>
         </div>
 
-        {isLocalhost && !isArchiveView && (
+        {canViewAllDocs && isLocalhost && !isArchiveView && (
           <button
             onClick={handleRegenerateFromData}
             disabled={isRegenerating}
@@ -123,7 +130,8 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
         )}
       </div>
 
-      {/* 3 Sade Kart */}
+      {/* 3 Sade Kart (sadece tüm belgelere yetkisi olanlara) */}
+      {canViewAllDocs && (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
         {documents.map((doc) => {
           const IconComp = doc.icon;
@@ -187,6 +195,7 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear }) => {
           );
         })}
       </div>
+      )}
 
       {/* Gömülü Görüntüleyici */}
       <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
