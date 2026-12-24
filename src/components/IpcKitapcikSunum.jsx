@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, FileText, Presentation, Download, ExternalLink, Eye, Printer, RefreshCw } from 'lucide-react';
+import { BookOpen, FileText, Presentation, Download, ExternalLink, Eye, Printer, RefreshCw, ClipboardList } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs = true }) => {
@@ -43,6 +43,16 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
       downloadName: `${activeYear}_IPC_El_Kitabi.pdf`,
     },
     {
+      id: 'sube-el-kitabi',
+      title: 'Şube İşlemleri El Kitabı',
+      iconColor: '#7c3aed',
+      iconBg: '#f3e8ff',
+      icon: ClipboardList,
+      previewUrl: `/dokumanlar/Sube_Islemleri_El_Kitabi.pdf`,
+      downloadUrl: `/dokumanlar/Sube_Islemleri_El_Kitabi.pdf`,
+      downloadName: 'Sube_Islemleri_El_Kitabi.pdf',
+    },
+    {
       id: 'kitapcik',
       title: `${activeYear} İPC Kitapçığı`,
       iconColor: '#059669',
@@ -66,7 +76,7 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
   ], [activeYear, basePath, versionTag]);
 
   const documents = useMemo(
-    () => (canViewAllDocs ? allDocuments : allDocuments.filter((d) => d.id === 'el-kitabi')),
+    () => (canViewAllDocs ? allDocuments : allDocuments.filter((d) => d.id === 'el-kitabi' || d.id === 'sube-el-kitabi')),
     [allDocuments, canViewAllDocs]
   );
 
@@ -130,9 +140,9 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
         )}
       </div>
 
-      {/* 3 Sade Kart (sadece tüm belgelere yetkisi olanlara) */}
-      {canViewAllDocs && (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+      {/* Kartlar */}
+      {documents.length > 1 && (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
         {documents.map((doc) => {
           const IconComp = doc.icon;
           const isSelected = selectedDoc.id === doc.id;
