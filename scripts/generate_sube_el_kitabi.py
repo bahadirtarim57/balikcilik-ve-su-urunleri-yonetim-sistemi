@@ -56,7 +56,7 @@ def load_dynamic_context():
             raw = json.load(f)
             cezalar = raw.get("TümCezalar", raw) if isinstance(raw, dict) else raw
 
-    def find_fine(kanun_pat=None, bent_pat=None, desc_pat=None):
+    def find_fine(kanun_pat=None, bent_pat=None, desc_pat=None, exclude_pat=None):
         matches = []
         for c in cezalar:
             km = str(c.get("kanun_maddesi", ""))
@@ -68,6 +68,8 @@ def load_dynamic_context():
                 continue
             if desc_pat and not re.search(desc_pat, d, re.I):
                 continue
+            if exclude_pat and re.search(exclude_pat, d, re.I):
+                continue
             val = re.sub(r"[^\d]", "", str(c.get("para_cezasi_tl", "")))
             if val.isdigit() and int(val) > 0:
                 matches.append(int(val))
@@ -77,12 +79,12 @@ def load_dynamic_context():
         return fmt_tl(mn) if mn == mx else f"{fmt_tl(mn)} – {fmt_tl(mx)}"
 
     fines = {
-        "ruhsat_kisi": find_fine(r"^3$", None, r"kişi"),
-        "ruhsat_gemi": find_fine(r"^3$", None, r"gemi"),
-        "ruhsat_gostermeme": find_fine(r"^3", None, r"göster"),
-        "amator": find_fine(r"3/7|3\(7\)", None, r"amatör"),
+        "ruhsat_kisi": find_fine(r"^3$", None, r"kişi", r"amatör"),
+        "ruhsat_gemi": find_fine(r"^3$", None, r"gemi", r"amatör"),
+        "ruhsat_gostermeme": find_fine(r"^3", None, r"göster", r"amatör"),
+        "amator": find_fine(None, None, r"amatör"),
         "yabanci": find_fine(r"^21$"),
-        "yasak_av_23": find_fine(r"23/b|23/a"),
+        "yasak_av_23": find_fine(r"23/b|23/a", None, None, r"amatör"),
         "trol_24a": find_fine(r"24/a"),
         "trol_24b": find_fine(r"24/b"),
         "patlayici_19": find_fine(r"^19$"),
