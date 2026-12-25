@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 
 const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs = true }) => {
   const [activeTab, setActiveTab] = useState('ipc'); // 'ipc' | 'sube'
+  const [subeKitapcikFormat, setSubeKitapcikFormat] = useState('A5/2'); // 'A5/2' | 'A6/2'
   const [docMeta, setDocMeta] = useState({ activeYear: 2026, year: 2026, docsYear: 2026, updatedAt: null });
   const [selectedId, setSelectedId] = useState('el-kitabi');
   const [pptxPdfAvailable, setPptxPdfAvailable] = useState(false);
@@ -83,9 +84,9 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
       iconColor: '#059669',
       iconBg: '#d1fae5',
       icon: Printer,
-      previewUrl: `/dokumanlar/Sube_Islemleri_Kitapcigi.pdf`,
-      downloadUrl: `/dokumanlar/Sube_Islemleri_Kitapcigi.pdf`,
-      downloadName: 'Sube_Islemleri_Kitapcigi.pdf',
+      previewUrl: `/dokumanlar/${subeKitapcikFormat === 'A6/2' ? 'Sube_Islemleri_Kitapcigi_A6_2.pdf' : 'Sube_Islemleri_Kitapcigi.pdf'}`,
+      downloadUrl: `/dokumanlar/${subeKitapcikFormat === 'A6/2' ? 'Sube_Islemleri_Kitapcigi_A6_2.pdf' : 'Sube_Islemleri_Kitapcigi.pdf'}`,
+      downloadName: `Sube_Islemleri_Kitapcigi_${subeKitapcikFormat === 'A6/2' ? 'A6_2' : 'A5_2'}.pdf`,
     },
     {
       id: 'sube-sunum',
@@ -99,7 +100,7 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
       isPresentation: true,
       alwaysPreviewPdf: true,
     },
-  ], []);
+  ], [subeKitapcikFormat]);
 
   const currentTabAllDocs = activeTab === 'ipc' ? ipcDocuments : subeDocuments;
 
@@ -222,7 +223,36 @@ const IpcKitapcikSunum = ({ selectedWorkYear, activeSystemYear, canViewAllDocs =
                   <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: doc.iconBg, color: doc.iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <IconComp size={20} />
                   </div>
-                  <h3 style={{ margin: 0, fontSize: '15.5px', color: '#0f172a' }}>{doc.title}</h3>
+                  <h3 style={{ margin: 0, fontSize: '15.5px', color: '#0f172a', flex: 1 }}>{doc.title}</h3>
+                  {activeTab === 'sube' && doc.id === 'sube-kitapcik' && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ display: 'inline-flex', background: '#f1f5f9', borderRadius: '8px', padding: '2px', border: '1px solid #cbd5e1', gap: '2px' }}
+                    >
+                      {['A5/2', 'A6/2'].map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => {
+                            setSubeKitapcikFormat(fmt);
+                            setSelectedId('sube-kitapcik');
+                          }}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            fontSize: '11.5px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            background: subeKitapcikFormat === fmt ? '#059669' : 'transparent',
+                            color: subeKitapcikFormat === fmt ? 'white' : '#475569',
+                          }}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
