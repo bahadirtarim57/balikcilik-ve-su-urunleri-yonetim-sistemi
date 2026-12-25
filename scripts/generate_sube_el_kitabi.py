@@ -1,4 +1,5 @@
 import os
+import subprocess
 import fitz  # PyMuPDF
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -19,28 +20,33 @@ FONT_DIR = r"C:\Windows\Fonts"
 
 
 def make_css(scale: float) -> str:
-    body_pt = round(8.4 * scale, 2)
-    h1_pt = round(10.5 * scale, 2)
-    h2_pt = round(9.2 * scale, 2)
-    box_pt = round(7.7 * scale, 2)
-    tbl_pt = round(7.3 * scale, 2)
-    cov_tc = round(11.4 * scale, 2)
-    cov_il = round(10.0 * scale, 2)
-    cov_sube = round(8.8 * scale, 2)
-    cov_title = round(17.8 * scale, 2)
-    cov_sub = round(8.8 * scale, 2)
+    body_pt = round(8.5 * scale, 2)
+    h1_pt = round(10.6 * scale, 2)
+    h2_pt = round(9.3 * scale, 2)
+    box_pt = round(7.8 * scale, 2)
+    tbl_pt = round(7.4 * scale, 2)
+    cov_tc = round(11.6 * scale, 2)
+    cov_il = round(10.2 * scale, 2)
+    cov_sube = round(9.0 * scale, 2)
+    cov_title = round(18.5 * scale, 2)
+    cov_sub = round(8.9 * scale, 2)
     pad_box = max(5, int(round(7 * scale)))
-    pad_cov = max(10, int(round(15 * scale)))
+    pad_cov = max(10, int(round(16 * scale)))
 
     return f"""
-@font-face {{ font-family: 'ArialTR'; src: url('arial.ttf'); font-weight: normal; font-style: normal; }}
-@font-face {{ font-family: 'ArialTR'; src: url('arialbd.ttf'); font-weight: bold; font-style: normal; }}
-@font-face {{ font-family: 'ArialTR'; src: url('ariali.ttf'); font-weight: normal; font-style: italic; }}
-
+@page {{
+    size: 148mm 210mm;
+    margin: 12mm 9mm 11mm 9mm;
+}}
+* {{
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}}
 body {{
-    font-family: 'ArialTR', sans-serif;
+    font-family: Arial, Helvetica, sans-serif;
     font-size: {body_pt}pt;
-    line-height: 1.38;
+    line-height: 1.40;
     color: #1e293b;
     margin: 0;
     padding: 0;
@@ -566,28 +572,56 @@ HTML_BODY = """
 """
 
 
+def render_html_via_chrome(html_str: str, css_str: str, out_raw_pdf: str):
+    chrome_candidates = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ]
+    browser = next((p for p in chrome_candidates if os.path.exists(p)), None)
+    if not browser:
+        raise RuntimeError("Chrome or Edge executable not found for PDF rendering.")
+
+    html_path = out_raw_pdf + ".html"
+    full_html = (
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'>"
+        f"<style>{css_str}</style></head><body>{html_str}</body></html>"
+    )
+    with open(html_path, "w", encoding="utf-8") as f:
+        f.write(full_html)
+
+    file_url = "file:///" + os.path.abspath(html_path).replace("\\", "/")
+    cmd = [
+        browser,
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--no-pdf-header-footer",
+        f"--print-to-pdf={os.path.abspath(out_raw_pdf)}",
+        file_url,
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    try:
+        os.remove(html_path)
+    except OSError:
+        pass
+
+
 def build_single_pdf(out_path: str, width_pt: float, height_pt: float, scale: float, title_meta: str, pad_multiple_of_4: bool = False):
     os.makedirs(DOCS_DIR, exist_ok=True)
-    raw_pdf = out_path + ".raw"
-    archive = fitz.Archive(FONT_DIR)
-    story = fitz.Story(html=HTML_BODY, user_css=make_css(scale), archive=archive)
-    mediabox = fitz.Rect(0, 0, width_pt, height_pt)
+    raw_pdf = out_path + ".raw.pdf"
+    render_html_via_chrome(HTML_BODY, make_css(1.0), raw_pdf)
+
+    raw_doc = fitz.open(raw_pdf)
+    doc = fitz.open()
+    for p_idx in range(len(raw_doc)):
+        pg = doc.new_page(width=width_pt, height=height_pt)
+        pg.show_pdf_page(fitz.Rect(0, 0, width_pt, height_pt), raw_doc, p_idx)
+    raw_doc.close()
 
     mx = round(21 * scale)
     mt = round(25 * scale)
     mb = round(25 * scale)
-    content_rect = fitz.Rect(mx, mt, width_pt - mx, height_pt - mb)
-
-    writer = fitz.DocumentWriter(raw_pdf)
-    more = True
-    while more:
-        dev = writer.begin_page(mediabox)
-        more, _ = story.place(content_rect)
-        story.draw(dev)
-        writer.end_page()
-    writer.close()
-
-    doc = fitz.open(raw_pdf)
 
     # Tel dikiş (saddle-stitch) için toplam sayfa sayısını 4'ün katına tamamla (arka kapak son sayfa olacak!)
     if pad_multiple_of_4:
