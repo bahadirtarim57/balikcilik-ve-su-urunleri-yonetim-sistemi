@@ -402,6 +402,11 @@ def main():
         with open(META_JSON, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=2)
 
+    # Şube İşlemleri El Kitabı (A6, A5/2, A6/2) ve Sunumu da güncel verilerle otomatik yenile
+    sube_script = os.path.join(BASE_DIR, "scripts", "generate_sube_el_kitabi.py")
+    if os.path.exists(sube_script):
+        subprocess.run([sys.executable, sube_script], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     print(json.dumps({
         "success": True,
         "year": year,
